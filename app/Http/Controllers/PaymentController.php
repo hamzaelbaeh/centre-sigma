@@ -11,7 +11,6 @@ class PaymentController extends Controller
 {
     public function index(Request $request)
     {
-        \App\Services\SessionBilling::finalizeEstimates(); // months that already ended are recomputed from the real timetable
         $periode = $request->get('periode', now()->format('Y-m'));
         $q = Payment::with(['student.schoolClass'])->notCancelled();
         if ($periode) $q->where('periode', $periode);
@@ -58,9 +57,8 @@ class PaymentController extends Controller
     public function generateMensualites(Request $request)
     {
         $periode = $request->get('periode', now()->format('Y-m'));
-        [$created, $finalized] = \App\Services\SessionBilling::closeMonthAndGenerate($periode);
-        return back()->with('success', __(':n mensualité(s) générée(s).', ['n' => $created])
-            .($finalized ? ' — '.__(':n facture(s) d\'inscription recalculée(s) selon l\'emploi du temps réel.', ['n' => $finalized]) : ''));
+        $created = \App\Services\PeriodBilling::generateMonth($periode);
+        return back()->with('success', __(':n mensualité(s) générée(s).', ['n' => $created]));
     }
 
     public function stats()

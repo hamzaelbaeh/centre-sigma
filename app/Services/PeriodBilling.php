@@ -1,0 +1,188 @@
+<?php
+namespace App\Services;
+
+use App\Models\Payment;
+use App\Models\PaymentTransaction;
+use App\Models\SchoolClass;
+use App\Models\SchoolYear;
+use App\Models\Student;
+use App\Models\Subject;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+
+/**
+ * Student invoices — "6 periods" system (replaces the per-session pricing of SessionBilling).
+ *
+ *  - A month is split into 6 periods: days 1-5, 6-10, 11-15, 16-20, 21-25, 26-end of month.
+ *  - For a month, each subject costs  monthly price (student_subject.prix) x periods / 6, where periods = number of
+ *    periods from the one containing the student's start date up to period 6 (day 1-5 => 6/6 = full price,
+ *    day 26+ => 1/6). Following months are full price.
+ *  - Start date = the later of the student's date_inscription and his class's date_debut (class start).
+ *  - NO invoice while the student has no class, or his class has no date_debut / has not started yet.
+ *  - Amounts are rounded to 2 decimals per subject; 6/6 is exactly the monthly price.
+ * Teacher pay is not concerned here.
+ */
+class PeriodBilling
+{
+    public const PERIODS = 6;
+    /** First day of each period. */
+    public const PERIOD_STARTS = [1, 6, 11, 16, 21, 26];
+
+    /** Period number (1..6) containing a day of the month. */
+    public static function periodOf(int $day): int
+    {
+        $n = 1;
+        foreach (self::PERIOD_STARTS as $i => $first) {
+            if ($day >= $first) $n = $i + 1;
+        }
+        return $n;
+    }
+
+    /** Periods billed when starting on $day: from its period to period 6 inclusive. */
+    public static function periodsFrom(int $day): int
+    {
+        return self::PERIODS - self::periodOf($day) + 1;
+    }
+
+    /** Amount for one subject: monthly x periods / 6, rounded to 2 decimals (6 periods = exact monthly price). */
+    public static function amount(float $monthly, int $periods): float
+    {
+        $periods = max(0, min(self::PERIODS, $periods));
+        if ($periods === self::PERIODS) return round($monthly, 2);
+        return round($monthly * $periods / self::PERIODS, 2);
+    }
+
+    /**
+     * First billable day of month $periode, or null when nothing is owed that month
+     * (no class, class not started, class/student starting after that month).
+     */
+    public static function billingStart(?SchoolClass $class, ?CarbonInterface $inscription, string $periode): ?Carbon
+    {
+        if (!$class || !$class->date_debut) return null;
+        $monthStart = Carbon::createFromFormat('Y-m-d', $periode.'-01')->startOfDay();
+        $monthEnd = $monthStart->copy()->endOfMonth()->startOfDay();
+        $start = $monthStart->copy();
+        if ($class->date_debut->gt($start)) $start = $class->date_debut->copy()->startOfDay();
+        if ($inscription && Carbon::parse($inscription)->startOfDay()->gt($start)) $start = Carbon::parse($inscription)->startOfDay();
+        return $start->gt($monthEnd) ? null : $start;
+    }
+
+    /**
+     * Invoice lines for month $periode.
+     * @param array $subjects [subject_id => monthly prix]
+     * @param CarbonInterface|null $inscription student's registration date (null = no constraint)
+     * @return array{active:bool, start:?string, lines:array, total:float, full:float, periods:int, periode:string}
+     */
+    public static function breakdown(?int $classId, array $subjects, string $periode, ?CarbonInterface $inscription = null): array
+    {
+        $class = $classId ? SchoolClass::find($classId) : null;
+        $start = self::billingStart($class, $inscription, $periode);
+        $periods = $start ? self::periodsFrom($start->day) : 0;
+        $models = Subject::whereIn('id', array_keys($subjects))->get()->keyBy('id');
+        $lines = [];
+        $total = 0.0; $full = 0.0;
+        foreach ($subjects as $id => $prix) {
+            $sub = $models[$id] ?? null;
+            if (!$sub) continue;
+            $prix = (float) $prix;
+            $amount = self::amount($prix, $periods);
+            $lines[] = [
+                'subject_id' => (int) $id, 'subject' => $sub->nom, 'monthly' => $prix,
+                'periods' => $periods, 'periods_month' => self::PERIODS,
+                'period_price' => round($prix / self::PERIODS, 2), 'amount' => $amount,
+                'from' => $start?->toDateString(), 'method' => 'periods',
+            ];
+            $total += $amount; $full += $prix;
+        }
+        return [
+            'active' => $start !== null, 'start' => $start?->toDateString(), 'class_start' => $class?->date_debut?->toDateString(),
+            'lines' => $lines, 'total' => round($total, 2), 'full' => round($full, 2), 'periods' => $periods, 'periode' => $periode,
+        ];
+    }
+
+    public static function forStudent(Student $student, string $periode): array
+    {
+        $student->loadMissing('schoolClass');
+        return self::breakdown($student->class_id, SessionBilling::studentSubjects($student), $periode, $student->date_inscription);
+    }
+
+    /** Money split of an invoice: [paye, credit_out, credit_used] from amount owed, credit available and cash received. */
+    private static function split(float $owed, float $creditIn, float $cash): array
+    {
+        $creditUsed = min($creditIn, $owed);
+        $net = max(0, $owed - $creditUsed);
+        return [round(min($cash, $net) + $creditUsed, 2), max(0, round($cash - $net, 2)), $creditUsed];
+    }
+
+    private static function statut(float $paye, float $owed): string
+    {
+        return $paye <= 0 && $owed > 0 ? 'Non payé' : ($paye >= $owed ? 'Soldé' : 'Partiel');
+    }
+
+    public static function hasInvoice(Student $student, string $periode): bool
+    {
+        return Payment::where('student_id', $student->id)->where('type', 'Mensualité')
+            ->where('periode', $periode)->where('statut', '!=', 'Annulé')->exists();
+    }
+
+    /**
+     * Create the monthly invoice of $periode for a student (null when nothing is owed: class not active, no subjects...).
+     * Credit left from older invoices is deducted. $cash = cash received now (capped at the full month; any excess
+     * over the amount owed becomes credit for the next month).
+     */
+    public static function createInvoice(Student $student, string $periode, float $cash = 0, ?int $yearId = null): ?Payment
+    {
+        $b = self::forStudent($student, $periode);
+        if (!$b['active'] || $b['total'] <= 0) return null;
+        $owed = $b['total'];
+        $cash = min(max(0, $cash), $b['full']);
+        [$paye, $creditOut, $creditIn] = self::split($owed, min(SessionBilling::availableCredit($student), $owed), $cash);
+        $payment = Payment::create([
+            'student_id' => $student->id, 'type' => 'Mensualité', 'montant' => $owed, 'paye' => $paye,
+            'full_amount' => $b['full'], 'credit_in' => $creditIn, 'credit_out' => $creditOut, 'estimated' => false,
+            'periode' => $periode, 'sessions' => null, 'details' => $b['lines'],
+            'statut' => self::statut($paye, $owed),
+            'school_year_id' => $yearId ?? $student->school_year_id,
+        ]);
+        if ($cash > 0) {
+            PaymentTransaction::create(['payment_id' => $payment->id, 'date' => now()->toDateString(), 'montant' => $cash, 'mode' => 'Espèces']);
+        }
+        return $payment;
+    }
+
+    /** Students that can be invoiced (suspended "Suspendu"/withdrawn/etc. are never invoiced). */
+    private static function billableStudents()
+    {
+        return Student::with(['subjects', 'schoolClass'])
+            ->whereIn('statut', ['Actif', SessionBilling::SUSPENDED])
+            ->whereNotNull('class_id');
+    }
+
+    /**
+     * Create the missing invoices of month $periode for every billable student (month-end cron / "Générer" button).
+     * Students whose class is not active that month get nothing. Existing invoices are never touched.
+     * @return int invoices created
+     */
+    public static function generateMonth(string $periode, $students = null): int
+    {
+        $year = SchoolYear::active();
+        $created = 0;
+        foreach ($students ?? self::billableStudents()->get() as $student) {
+            if (self::hasInvoice($student, $periode)) continue;
+            if (self::createInvoice($student, $periode, 0, $year?->id)) $created++;
+        }
+        return $created;
+    }
+
+    /**
+     * A class just got (or changed) its start date: create the CURRENT month's missing invoices of its students
+     * (prorated by period when the class started this month). Earlier months are never generated automatically
+     * (use "Générer les mensualités" with the month if needed). Existing invoices are not touched.
+     */
+    public static function generateForClass(SchoolClass $class): int
+    {
+        if (!$class->date_debut || $class->date_debut->gt(today())) return 0;
+        $students = self::billableStudents()->where('class_id', $class->id)->get();
+        return self::generateMonth(today()->format('Y-m'), $students);
+    }
+}

@@ -9,6 +9,7 @@ use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Services\Matricule;
+use App\Services\PeriodBilling;
 use App\Services\SessionBilling;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,14 @@ class StudentController extends Controller
         $parentIds = $data['parents'] ?? [];
         unset($data['parents'], $data['parent_id'], $data['subjects'], $data['subject_prix'], $data['payment_statut'], $data['payment_paye']);
         $data['date_inscription'] = $data['date_inscription'] ?? now()->toDateString();
+        // Period billing: no invoice while the class has not started, so no money can be recorded at registration then.
+        if ($paymentStatut !== 'Non payé') {
+            $cls = !empty($data['class_id']) ? SchoolClass::find($data['class_id']) : null;
+            $periode = \Carbon\Carbon::parse($data['date_inscription'])->format('Y-m');
+            if (!PeriodBilling::billingStart($cls, \Carbon\Carbon::parse($data['date_inscription']), $periode)) {
+                return back()->withInput()->withErrors(['payment_statut' => __('Le groupe n\'a pas encore commencé : aucune facture n\'est créée. Enregistrez l\'élève en « Non payé ».')]);
+            }
+        }
 
         $student = DB::transaction(function () use ($data, $request, $np, $wantsNewParent, $parentIds, $subjectIds, $subjectPrix, $paymentStatut, $paymentPaye) {
             // parent: existing (picked) or matched by phone, else created inline with the next number
@@ -154,7 +163,7 @@ class StudentController extends Controller
             return back()->with('success', __('Aucun changement : le nombre de séances est déjà :n.', ['n' => $cur['count']]));
         }
         SessionBilling::adjustSessions($student, $subject, (int) $data['new_count'], $data['note'] ?? null, \Illuminate\Support\Facades\Auth::id());
-        return back()->with('success', __('Séances corrigées : :old → :new (:subject). La facture du mois est mise à jour.', ['old' => $cur['count'], 'new' => $data['new_count'], 'subject' => $subject->nom]));
+        return back()->with('success', __('Séances corrigées : :old → :new (:subject).', ['old' => $cur['count'], 'new' => $data['new_count'], 'subject' => $subject->nom]));
     }
 
     public function edit(Student $student)
@@ -417,20 +426,22 @@ class StudentController extends Controller
     }
 
     /**
-     * First invoice at registration: parent pays the FULL month; consumed = sessions held from the registration date
-     * to month end x session price (estimate until the month is closed); the difference is credit for the next month.
+     * First invoice at registration (period billing): only if the student's class is already active.
+     * Amount = monthly price x periods left in the month (from the period of the start date) / 6.
+     * Months between the class start and today that have no invoice are created too (registration back-dated).
      */
     private function createInitialMensualite(Student $student, string $paymentStatut, $paymentPaye): void
     {
-        $student->load('subjects');
+        $student->load(['subjects', 'schoolClass']);
         $from = $student->date_inscription ? \Carbon\Carbon::parse($student->date_inscription) : now();
         $periode = $from->format('Y-m');
-        $full = SessionBilling::breakdown($student->class_id, SessionBilling::studentSubjects($student), $periode, $from)['full'];
-        $cash = $paymentStatut === 'Soldé' ? $full : ($paymentStatut === 'Partiel' ? (float) $paymentPaye : 0);
-        SessionBilling::createInvoice($student, $periode, $from, $cash);
+        $b = PeriodBilling::forStudent($student, $periode);
+        if (!$b['active']) return; // class not started: no invoice at all
+        $cash = $paymentStatut === 'Soldé' ? $b['total'] : ($paymentStatut === 'Partiel' ? (float) $paymentPaye : 0);
+        PeriodBilling::createInvoice($student, $periode, $cash);
     }
 
-    /** AJAX: estimate shown at registration (sessions held from the date to month end per subject). */
+    /** AJAX: amount shown at registration (periods left in the month per subject; nothing if the class has not started). */
     public function billingPreview(Request $request)
     {
         $classId = $request->integer('class_id') ?: null;
@@ -439,7 +450,7 @@ class StudentController extends Controller
             $subjects[(int) $id] = (float) $prix;
         }
         $from = $request->filled('date') ? \Carbon\Carbon::parse($request->input('date')) : now();
-        return response()->json(SessionBilling::breakdown($classId, $subjects, $from->format('Y-m'), $from));
+        return response()->json(PeriodBilling::breakdown($classId, $subjects, $from->format('Y-m'), $from));
     }
 
     public function withdraw(Student $student)

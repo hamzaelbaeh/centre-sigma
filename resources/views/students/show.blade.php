@@ -79,7 +79,7 @@
 
 <div class="card" style="margin-top:14px">
  <h3>{{ __('Séances du mois — correction manuelle') }} ({{ \App\Services\MonthlyReport::monthLabel($periode) }})</h3>
- <p class="muted" style="margin-bottom:10px">{{ __('Séances comptées du début du mois (ou de l\'inscription) jusqu\'à aujourd\'hui. Corrigez le nombre si le système s\'est trompé : la facturation utilise le nombre corrigé jusqu\'à aujourd\'hui, puis ajoute automatiquement les séances suivantes selon l\'emploi du temps.') }}</p>
+ <p class="muted" style="margin-bottom:10px">{{ __('Séances comptées du début du mois (ou de l\'inscription) jusqu\'à aujourd\'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.') }}</p>
  <table class="data"><thead><tr><th>{{ __('Matière') }}</th><th>{{ __('Compté par le système') }}</th><th>{{ __('Nombre retenu') }}</th><th>{{ __('Corriger') }}</th></tr></thead><tbody>
  @forelse($sessionRows as $r)
  <tr>

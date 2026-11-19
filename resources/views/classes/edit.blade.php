@@ -21,6 +21,8 @@
 <div class="form-group"><label>{{ __('Enseignant principal') }}</label><select class="form-select" style="width:100%" name="teacher_id"><option value="">—</option>@foreach($teachers as $t)<option value="{{ $t->id }}" @selected(old('teacher_id',$class->teacher_id ?? '')==$t->id)>{{ $t->full_name }}</option>@endforeach</select></div>
 <div class="form-group"><label>{{ __('Capacité') }}</label><input class="form-input" style="width:100%" type="number" name="capacite" value="{{ old('capacite',$class->capacite ?? 30) }}"></div>
 </div>
+<div class="form-group"><label>{{ __('Date de début du groupe') }}</label><input class="form-input" style="width:100%" type="date" name="date_debut" value="{{ old('date_debut', optional($class->date_debut ?? null)->format('Y-m-d')) }}">
+<div class="sub">{{ __('Facturation par périodes : aucune facture pour les élèves de ce groupe tant que la date de début est vide ou pas encore atteinte. Le mois de début est facturé à partir de la période de cette date (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin).') }}</div></div>
 <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button></form>
 
 <div class="card" style="margin-top:16px">

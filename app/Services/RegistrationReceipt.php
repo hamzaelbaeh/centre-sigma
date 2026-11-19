@@ -31,11 +31,11 @@ class RegistrationReceipt
         if ($pay && is_array($pay->details) && $pay->details) {
             $lines = $pay->details;
         } else {
+            // no invoice yet (class not started): show the monthly prices, nothing consumed
             foreach ($student->subjects as $s) {
                 $prix = $s->pivot->prix !== null && $s->pivot->prix !== '' ? (float) $s->pivot->prix : (float) $s->prix;
-                $spm = $s->sessions_per_month;
-                $lines[] = ['subject' => $s->nom, 'monthly' => $prix, 'sessions_month' => $spm, 'sessions' => $spm,
-                    'session_price' => round($prix / $spm, 2), 'amount' => $prix];
+                $lines[] = ['subject' => $s->nom, 'monthly' => $prix, 'periods' => 0, 'periods_month' => PeriodBilling::PERIODS,
+                    'period_price' => round($prix / PeriodBilling::PERIODS, 2), 'amount' => 0.0, 'method' => 'periods'];
             }
         }
         $full = $pay && $pay->full_amount !== null ? (float) $pay->full_amount : (float) collect($lines)->sum('monthly');
@@ -55,6 +55,8 @@ class RegistrationReceipt
             'full' => $full, 'consumed' => $consumed, 'credit' => $credit, 'cash' => $cash,
             'next_due' => max(0, $full - $credit),
             'estimated' => $pay ? (bool) $pay->estimated : false,
+            'pending' => !$pay, // class not started yet: no invoice
+            'by_periods' => collect($lines)->contains(fn ($l) => isset($l['periods'])),
             'receipt_no' => 'REC-'.str_pad((string) ($pay?->id ?? $student->id), 5, '0', STR_PAD_LEFT),
             'date' => \Carbon\Carbon::parse($date)->format('d/m/Y'),
             'reg_date' => optional($student->date_inscription)->format('d/m/Y') ?: '—',

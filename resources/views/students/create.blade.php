@@ -108,7 +108,7 @@
 
 <div class="form-group" id="initial-payment-section" style="margin-top:16px;padding-top:12px;border-top:1px solid #eee">
   <label>{{ __('Paiement initial (mensualité)') }}</label>
-  <div class="sub" style="margin-bottom:8px">{{ __('Le parent paie le mois COMPLET à l\'inscription. Montant consommé = séances tenues de l\'inscription à la fin du mois × prix de la séance ; la différence est un crédit déduit du mois suivant.') }}</div>
+  <div class="sub" style="margin-bottom:8px">{{ __('Facturation par périodes : le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Le premier mois, l\'élève paie à partir de la période de son inscription (ou du début du groupe) ; les mois suivants au plein tarif. Aucune facture tant que le groupe n\'a pas commencé.') }}</div>
   <div id="billing-preview" class="sub" style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:none"></div>
   <div class="form-row">
     <div class="form-group">
@@ -120,9 +120,9 @@
       </select>
     </div>
     <div class="form-group" id="payment-paye-group">
-      <label>{{ __('Montant payé (DH)') }} <span class="muted">({{ __('mois complet') }})</span></label>
+      <label>{{ __('Montant payé (DH)') }}</label>
       <input class="form-input" style="width:100%" type="number" step="0.01" min="0" name="payment_paye" id="payment_paye" value="{{ old('payment_paye') }}">
-      <div class="sub">{{ __('Total mensuel estimé') }} : <span id="payment-total-hint">0,00</span> DH</div>
+      <div class="sub">{{ __('À payer ce mois') }} : <span id="payment-total-hint">0,00</span> DH</div>
     </div>
   </div>
 </div>
@@ -166,7 +166,7 @@
   const dateInp = document.querySelector('input[name=date_inscription]');
   if (!box || !sec) return;
   const fmt = n => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:false}) + ' DH';
-  const L = {full:@json(__('Mois complet payé')), consumed:@json(__('Consommé ce mois (estimation)')), credit:@json(__('Crédit reporté (estimation)')), next:@json(__('À payer le mois 2 (estimation)')), pick:@json(__('Cochez des matières pour voir le calcul.')), est:@json(__('estimation')), note:@json(__('Estimation selon l\'emploi du temps ; le calcul final se fait à la fin du mois selon les séances réellement tenues.'))};
+  const L = {full:@json(__('Mois complet')), due:@json(__('À payer ce mois')), next:@json(__('Mois suivants')), pick:@json(__('Cochez des matières pour voir le calcul.')), periods:@json(__('périodes')), inactive:@json(__('Le groupe n\'a pas encore commencé (ou aucun groupe choisi) : aucune facture ne sera créée. Enregistrez l\'élève en « Non payé ».'))};
   let t;
   function load(){
     const p = new URLSearchParams(); let any = false;
@@ -179,11 +179,16 @@
     if (!any) { box.innerHTML = L.pick; box.style.display = 'block'; return; }
     fetch('{{ route('students.billing_preview') }}?' + p.toString(), {headers:{'Accept':'application/json'}}).then(r => r.json()).then(d => {
       let h = '';
-      d.lines.forEach(l => {
-        h += '<div>' + l.subject + ': ' + l.sessions + '/' + l.sessions_month + ' × ' + fmt(l.session_price) + ' = ' + fmt(l.amount) + (l.source !== 'actual' ? ' <span style="color:#b45309">(' + L.est + ')</span>' : '') + '</div>';
-      });
-      const credit = Math.max(0, d.full - d.total);
-      h += '<hr style="border:0;border-top:1px solid #e2e8f0;margin:6px 0"><strong>' + L.full + ': ' + fmt(d.full) + ' · ' + L.consumed + ': ' + fmt(d.total) + ' · ' + L.credit + ': ' + fmt(credit) + ' · ' + L.next + ': ' + fmt(Math.max(0, d.full - credit)) + '</strong><div class="muted" style="margin-top:4px">' + L.note + '</div>';
+      if (!d.active) {
+        h = '<span style="color:#b45309">' + L.inactive + '</span>';
+      } else {
+        d.lines.forEach(l => {
+          h += '<div>' + l.subject + ': ' + fmt(l.monthly) + ' × ' + l.periods + '/' + l.periods_month + ' ' + L.periods + ' = ' + fmt(l.amount) + '</div>';
+        });
+        h += '<hr style="border:0;border-top:1px solid #e2e8f0;margin:6px 0"><strong>' + L.due + ': ' + fmt(d.total) + ' · ' + L.full + ' / ' + L.next + ': ' + fmt(d.full) + '</strong>';
+        const hint = document.getElementById('payment-total-hint');
+        if (hint) hint.textContent = fmt(d.total).replace(/\s*DH$/, '');
+      }
       box.innerHTML = h; box.style.display = 'block';
     });
   }

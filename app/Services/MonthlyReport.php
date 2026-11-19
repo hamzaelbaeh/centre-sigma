@@ -32,7 +32,6 @@ class MonthlyReport
 
     public static function data(string $periode): array
     {
-        SessionBilling::finalizeEstimates();
         $start = Carbon::createFromFormat('Y-m-d', $periode.'-01')->startOfDay();
         $end = $start->copy()->endOfMonth();
         $invoices = Payment::where('periode', $periode)->where('type', 'Mensualité')->where('statut', '!=', 'Annulé')

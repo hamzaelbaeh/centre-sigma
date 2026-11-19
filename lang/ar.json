@@ -582,5 +582,18 @@
   "Par": "بواسطة",
   "Note": "ملاحظة",
   "Aucun changement : le nombre de séances est déjà :n.": "لا تغيير: عدد الحصص هو :n أصلاً.",
-  "Séances corrigées : :old → :new (:subject). La facture du mois est mise à jour.": "تم تصحيح الحصص: :old ← :new (:subject). تم تحديث فاتورة الشهر."
+  "Séances corrigées : :old → :new (:subject). La facture du mois est mise à jour.": "تم تصحيح الحصص: :old ← :new (:subject). تم تحديث فاتورة الشهر.",
+  "Date de début du groupe": "تاريخ انطلاق القسم",
+  "Facturation par périodes : aucune facture pour les élèves de ce groupe tant que la date de début est vide ou pas encore atteinte. Le mois de début est facturé à partir de la période de cette date (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin).": "نظام الفترات: لا فاتورة لتلاميذ هذا القسم ما دام تاريخ الانطلاق فارغاً أو لم يصل بعد. شهر الانطلاق يُحتسب من فترة هذا التاريخ (1-5، 6-10، 11-15، 16-20، 21-25، 26-آخر الشهر).",
+  "pas encore commencé (aucune facture)": "لم يبدأ بعد (بلا فاتورة)",
+  "Facturation par périodes : le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Le premier mois, l'élève paie à partir de la période de son inscription (ou du début du groupe) ; les mois suivants au plein tarif. Aucune facture tant que le groupe n'a pas commencé.": "نظام الفترات: الشهر مقسم إلى 6 فترات (1-5، 6-10، 11-15، 16-20، 21-25، 26-آخر الشهر). فالشهر الأول كيخلص التلميذ من الفترة لي تسجل فيها (ولا لي بدا فيها القسم)، والشهور الموالية بالثمن الكامل. ما كاتدار حتى فاتورة حتى يبدا القسم.",
+  "Mois complet": "الشهر الكامل",
+  "À payer ce mois": "الواجب هذا الشهر",
+  "Mois suivants": "الشهور الموالية",
+  "périodes": "فترات",
+  "Le groupe n'a pas encore commencé (ou aucun groupe choisi) : aucune facture ne sera créée. Enregistrez l'élève en « Non payé ».": "القسم باقي ما بدا (ولا ما اخترتيش القسم): ما غاتدار حتى فاتورة. سجل التلميذ «غير مؤدى».",
+  "Le groupe n'a pas encore commencé : aucune facture n'est créée. Enregistrez l'élève en « Non payé ».": "القسم باقي ما بدا: ما كاتدار حتى فاتورة. سجل التلميذ «غير مؤدى».",
+  "Séances corrigées : :old → :new (:subject).": "تم تصحيح الحصص: :old ← :new (:subject).",
+  "Séances comptées du début du mois (ou de l'inscription) jusqu'à aujourd'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.": "الحصص المحتسبة من بداية الشهر (أو من التسجيل) إلى اليوم، للعلم فقط. الفوترة أصبحت بنظام الفترات ولا تعتمد على عدد الحصص.",
+  "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)": "إنشاء فواتير شهر :m؟ (فقط للتلاميذ الذين بدأ قسمهم)"
 }

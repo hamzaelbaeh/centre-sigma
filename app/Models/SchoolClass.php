@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class SchoolClass extends Model
 {
     protected $table = 'classes';
-    protected $fillable = ['nom','niveau','salle','room_id','teacher_id','capacite','school_year_id'];
+    protected $fillable = ['nom','niveau','salle','room_id','teacher_id','capacite','school_year_id','date_debut'];
+    protected $casts = ['date_debut' => 'date'];
 
     public function teacher(): BelongsTo { return $this->belongsTo(Teacher::class); }
     public function room(): BelongsTo { return $this->belongsTo(Room::class); }
@@ -19,6 +20,12 @@ class SchoolClass extends Model
     public function timetableSlots(): HasMany { return $this->hasMany(TimetableSlot::class, 'class_id'); }
     public function fee(): HasOne { return $this->hasOne(Fee::class, 'class_id'); }
     public function getOccupancyAttribute(): int { return $this->students()->where('statut','Actif')->count(); }
+
+    /** Period billing: the class is active (its students are invoiced) once its start date is set and reached. */
+    public function isActiveOn(\Carbon\CarbonInterface $date): bool
+    {
+        return $this->date_debut !== null && $this->date_debut->lte($date);
+    }
 
     /** Sync salle display string from the linked room name. */
     public function syncSalleFromRoom(?Room $room = null): void
