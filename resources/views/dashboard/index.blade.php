@@ -20,7 +20,7 @@
 .sd .period select{border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-family:inherit;font-weight:700;background:#f8fafc}
 .sd .period .cur{margin-inline-start:auto;font-size:13px;color:var(--muted)}
 .sd .period .cur b{color:var(--navy)}
-.sd .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.sd .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:16px}
 .sd .kpi{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;position:relative;overflow:hidden}
 .sd .kpi:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--c,#081f52)}
 .sd .kpi .t{font-size:12.5px;color:var(--muted);font-weight:700}
@@ -118,6 +118,9 @@
   <div class="kpis">
     <div class="kpi" style="--c:#081f52"><div class="t">الواجب</div><div class="v"><span class="num">{{ $f($kpi['due']) }}</span> <small>درهم</small></div>
       <div class="d">{!! $delta($kpi['due'], $kpiPrev['due']) !!}</div>
+    </div>
+    <div class="kpi" style="--c:#7c3aed"><div class="t">الواجب المتوقع <span style="font-weight:600;opacity:.75">/ Dû prévu</span></div><div class="v"><span class="num">{{ $f($kpi['expected_due'] ?? 0) }}</span> <small>درهم</small></div>
+      <div class="d">من المواد المسجلة ديال التلاميذ النشيطين، واخا ما تكونش فاتورة</div>
     </div>
     <div class="kpi" style="--c:#16a34a"><div class="t">المحصل</div><div class="v"><span class="num">{{ $f($kpi['paid']) }}</span> <small>درهم</small></div>
       <div class="d">{!! $delta($kpi['paid'], $kpiPrev['paid']) !!}</div>

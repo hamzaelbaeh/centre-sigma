@@ -93,10 +93,21 @@ class DashboardController extends Controller
         $cur = $this->periodStats($students, $start, $end, $curPer);
         $prev = $this->periodStats($students, $prevStart, $prevEnd, $curPer);
 
+        // Monthly expected dues from current enrollments (no invoice required).
+        $expectedDue = 0.0;
+        foreach ($students as $s) {
+            if (str_starts_with((string) $s->statut, 'Suspendu')) continue;
+            if (in_array($s->statut, self::LEFT, true)) continue;
+            foreach (\App\Services\SessionBilling::studentSubjects($s) as $prix) {
+                $expectedDue += (float) $prix;
+            }
+        }
+
         $kpi = [
             'due' => $cur['due'], 'paid' => $cur['paid'], 'rest' => max(0, $cur['due'] - $cur['paid']),
             'rate' => $cur['due'] > 0 ? round($cur['paid'] / $cur['due'] * 100) : 0,
             'estimated' => $cur['estimated'], 'cash' => $this->cash($start, $end),
+            'expected_due' => $expectedDue,
             'active' => $cur['active'], 'suspended' => $cur['suspended'], 'new' => $cur['new'], 'left' => $cur['left'],
         ];
         $kpiPrev = [
