@@ -83,7 +83,7 @@ class ClassController extends Controller
         $filteredCount = $students->count();
         $totalCount = $class->students->count();
 
-        $assignableStudents = Student::with('schoolClass')->orderBy('nom')->orderBy('prenom')->get();
+        $assignableStudents = Student::with(['schoolClass','subjects'])->orderBy('nom')->orderBy('prenom')->get();
         return view('classes.show', compact(
             'class', 'assignableStudents', 'students', 'niveaux', 'subjects',
             'filterNiveau', 'filterSubjectId', 'filteredCount', 'totalCount'
@@ -94,9 +94,23 @@ class ClassController extends Controller
     {
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
-        $class->load('students');
-        $assignableStudents = Student::with('schoolClass')->orderBy('nom')->orderBy('prenom')->get();
-        return view('classes.edit', compact('class','teachers','rooms','assignableStudents'));
+        $class->load('students.subjects');
+        $assignableStudents = Student::with(['schoolClass','subjects'])->orderBy('nom')->orderBy('prenom')->get();
+
+        $niveauOrder = array_flip(Student::NIVEAUX_SCOLAIRES);
+        $niveaux = $assignableStudents
+            ->pluck('niveau_scolaire')
+            ->filter()
+            ->unique()
+            ->sortBy(fn ($n) => $niveauOrder[$n] ?? 999)
+            ->values();
+        $subjects = $assignableStudents
+            ->flatMap(fn ($s) => $s->subjects)
+            ->unique('id')
+            ->sortBy('nom')
+            ->values();
+
+        return view('classes.edit', compact('class','teachers','rooms','assignableStudents','niveaux','subjects'));
     }
 
     public function update(Request $request, SchoolClass $class)

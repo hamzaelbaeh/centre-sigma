@@ -6,7 +6,20 @@
 
 <div class="form-group"><label>{{ __('Classe') }} <span class="req">*</span></label><input class="form-input" style="width:100%" name="nom" value="{{ old('nom',$class->nom ?? '') }}" required></div>
 <div class="form-row">
-<div class="form-group"><label>{{ __('Niveau') }}</label><select class="form-select" style="width:100%" name="niveau">@foreach(['','Maternelle','Primaire','Collège','Lycée','Formation'] as $n)<option value="{{ $n }}" @selected(old('niveau',$class->niveau ?? '')==$n)>{{ $n ? __($n) : '—' }}</option>@endforeach</select></div>
+<div class="form-group"><label>{{ __('Niveau') }}</label>
+  @php
+    $niveauOptions = ['', 'Maternelle', 'Primaire', 'Collège', 'Lycée', 'Formation'];
+    $currentNiveau = old('niveau', $class->niveau ?? '');
+    if ($currentNiveau !== '' && !in_array($currentNiveau, $niveauOptions, true)) {
+        $niveauOptions[] = $currentNiveau;
+    }
+  @endphp
+  <select class="form-select" style="width:100%;color:#1e293b;background:#fff" name="niveau">
+    @foreach($niveauOptions as $n)
+      <option value="{{ $n }}" @selected($currentNiveau==$n)>{{ $n ? __($n) : '—' }}</option>
+    @endforeach
+  </select>
+</div>
 <div class="form-group">
   <label>{{ __('Salle') }}</label>
   <select class="form-select" style="width:100%" name="room_id">
@@ -26,14 +39,37 @@
 <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button></form>
 
 <div class="card" style="margin-top:16px">
-  <h3>{{ __('Affecter des élèves') }}</h3>
+  <h3>{{ __('Affecter des élèves') }} <span class="muted" id="assign-filter-count"></span></h3>
   <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève (class_id vide).') }}</p>
+  <div class="filters" style="align-items:flex-end;margin-bottom:12px">
+    <div class="form-group" style="margin:0;min-width:240px;flex:1 1 240px">
+      <label for="filter-niveau">{{ __('Niveau') }}</label>
+      <select id="filter-niveau" class="form-select" style="width:100%;min-width:240px;color:#1e293b;background:#fff">
+        <option value="all">{{ __('Tous') }}</option>
+        @foreach($niveaux as $niv)
+          <option value="{{ $niv }}">{{ __($niv) }}</option>
+        @endforeach
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;min-width:240px;flex:1 1 240px">
+      <label for="filter-matiere">{{ __('Matière') }}</label>
+      <select id="filter-matiere" class="form-select" style="width:100%;min-width:240px;color:#1e293b;background:#fff">
+        <option value="all">{{ __('Toutes') }}</option>
+        @foreach($subjects as $sub)
+          <option value="{{ $sub->id }}">{{ $sub->nom }}</option>
+        @endforeach
+      </select>
+    </div>
+  </div>
   <form method="POST" action="{{ route('classes.students.sync', $class) }}">@csrf
     <div class="checkboxes" style="max-height:320px">
       @foreach($assignableStudents as $s)
-        <label>
+        <label class="assign-row" data-niveau="{{ $s->niveau_scolaire }}" data-subjects="{{ $s->relationLoaded('subjects') ? $s->subjects->pluck('id')->join(',') : '' }}">
           <input type="checkbox" name="students[]" value="{{ $s->id }}" @checked(collect(old('students', $class->students->pluck('id')->all()))->contains($s->id))>
           {{ $s->full_name }}
+          @if($s->niveau_scolaire)
+            <span class="muted">· {{ __($s->niveau_scolaire) }}</span>
+          @endif
           @if($s->class_id && $s->class_id != $class->id)
             <span class="muted">({{ $s->schoolClass?->nom }})</span>
           @elseif(!$s->class_id)
@@ -46,3 +82,30 @@
   </form>
 </div>
 @endsection
+@push('scripts')
+<script>
+(function () {
+  var niveau = document.getElementById('filter-niveau');
+  var matiere = document.getElementById('filter-matiere');
+  var rows = document.querySelectorAll('.assign-row');
+  var countEl = document.getElementById('assign-filter-count');
+  function apply() {
+    var n = niveau ? niveau.value : 'all';
+    var s = matiere ? matiere.value : 'all';
+    var shown = 0;
+    rows.forEach(function (row) {
+      var okN = (n === 'all' || n === '' || row.getAttribute('data-niveau') === n);
+      var subs = (row.getAttribute('data-subjects') || '').split(',');
+      var okS = (s === 'all' || s === '' || subs.indexOf(s) !== -1);
+      var ok = okN && okS;
+      row.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    if (countEl) countEl.textContent = '(' + shown + ' / ' + rows.length + ')';
+  }
+  if (niveau) niveau.addEventListener('change', apply);
+  if (matiere) matiere.addEventListener('change', apply);
+  apply();
+})();
+</script>
+@endpush
