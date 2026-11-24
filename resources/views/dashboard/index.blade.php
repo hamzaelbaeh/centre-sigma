@@ -20,7 +20,7 @@
 .sd .period select{border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-family:inherit;font-weight:700;background:#f8fafc}
 .sd .period .cur{margin-inline-start:auto;font-size:13px;color:var(--muted)}
 .sd .period .cur b{color:var(--navy)}
-.sd .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:16px}
+.sd .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
 .sd .kpi{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;position:relative;overflow:hidden}
 .sd .kpi:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--c,#081f52)}
 .sd .kpi .t{font-size:12.5px;color:var(--muted);font-weight:700}
@@ -49,6 +49,10 @@
 .sd .cyc .subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.22)}
 .sd .cyc .subs .k{width:100%;padding:0;background:none;font-size:11px;opacity:.85;font-weight:700}
 .sd .cyc .subs span{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 10px;font-size:12px}
+.sd .cyc .bd{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.22);display:flex;flex-direction:column;gap:8px}
+.sd .cyc .bd .gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800}
+.sd .cyc .bd .gs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sd .cyc .bd .gs span{background:rgba(255,255,255,.16);border-radius:999px;padding:2px 8px;font-size:11px}
 .sd .cyc .bar{background:rgba(255,255,255,.25)}
 .sd table{width:100%;border-collapse:collapse;font-size:13px}
 .sd th{background:#f1f5f9;color:#334155;font-weight:800;padding:9px 8px;text-align:right;white-space:nowrap}
@@ -71,7 +75,7 @@
 .sd .empty2{text-align:center;color:var(--muted);padding:22px 8px;font-size:13px}
 .sd .note{font-size:12px;color:var(--muted);margin-top:8px}
 .sd .chartbox{position:relative;height:260px}
-@media(max-width:1200px){.sd .kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.sd .kpis{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.sd .grid3,.sd .grid2,.sd .grid2e{grid-template-columns:1fr}}
 @media(max-width:560px){.sd .kpis{grid-template-columns:repeat(2,1fr)}.sd .kpi .v{font-size:19px}.sd .hero h1{font-size:19px}.sd .period .cur{margin-inline-start:0;width:100%}}
 </style>
@@ -153,14 +157,21 @@
         <div><span>المحصل</span><strong class="num">{{ $f($c['paid']) }}</strong></div>
         <div><span>الباقي</span><strong class="num">{{ $f($c['rest']) }}</strong></div>
       </div>
-      <div class="lv">@foreach($c['levelRows'] as $lv)<span class="{{ $lv['n'] ? '' : 'z' }}">{{ $lv['label'] }}: <b class="num">{{ $lv['n'] }}</b></span>@endforeach</div>
       <div class="bar"><span style="width:{{ min(100,$c['rate']) }}%"></span></div>
       <div style="font-size:11.5px;opacity:.85;margin-top:4px">نسبة التحصيل <span class="num">{{ $c['rate'] }}%</span></div>
-      @if(!empty($c['subjectRows']))
-      <div class="subs">
-        <span class="k">المواد</span>
-        @foreach($c['subjectRows'] as $su)
-          <span title="{{ $su['code'] }}">{{ $su['label'] }}: <b class="num">{{ $su['n'] }}</b></span>
+      @if(!empty($c['breakdown']))
+      <div class="bd">
+        @foreach($c['breakdown'] as $g)
+        <div class="g">
+          <div class="gh"><span>{{ $g['label'] }}</span><b class="num">{{ $g['n'] }}</b></div>
+          @if(!empty($g['subjects']))
+          <div class="gs">
+            @foreach($g['subjects'] as $su)
+              <span title="{{ $su['code'] }}">{{ $su['label'] }}: <b class="num">{{ $su['n'] }}</b></span>
+            @endforeach
+          </div>
+          @endif
+        </div>
         @endforeach
       </div>
       @endif

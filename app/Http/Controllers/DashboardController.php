@@ -38,6 +38,27 @@ class DashboardController extends Controller
         '1ère année collège'=>'الأولى إعدادي','2ème année collège'=>'الثانية إعدادي','3ème année collège'=>'الثالثة إعدادي',
         'Tronc commun'=>'الجذع المشترك','1ère bac'=>'الأولى باك','2ème bac'=>'الثانية باك','Non scolarisé'=>'غير متمدرس',
     ];
+    /** Level groups shown under each cycle card (headcounts exclude Suspendu*). */
+    public const CYCLE_GROUPS = [
+        'primaire' => [
+            ['label' => '1-2-3 ابتدائي', 'levels' => ['1ère année primaire', '2ème année primaire', '3ème année primaire']],
+            ['label' => '4-5-6 ابتدائي', 'levels' => ['4ème année primaire', '5ème année primaire', '6ème année primaire']],
+        ],
+        'college' => [
+            ['label' => 'الأولى إعدادي', 'levels' => ['1ère année collège']],
+            ['label' => 'الثانية إعدادي', 'levels' => ['2ème année collège']],
+            ['label' => 'الثالثة إعدادي', 'levels' => ['3ème année collège']],
+        ],
+        'lycee' => [
+            ['label' => 'الجذع المشترك', 'levels' => ['Tronc commun']],
+            ['label' => 'الأولى باك', 'levels' => ['1ère bac']],
+            ['label' => 'الثانية باك', 'levels' => ['2ème bac']],
+        ],
+    ];
+    public const SUBJECT_SHORT = [
+        'FR' => 'الفرنسية', 'SUIVI' => 'التتبع', 'CORAN' => 'القرآن',
+        'MATH' => 'الرياضيات', 'PHY' => 'الفيزياء', 'ANG' => 'الإنجليزية', 'SVT' => 'علوم الحياة',
+    ];
 
     public static function cycleOf(?string $n): string
     {
@@ -117,6 +138,35 @@ class DashboardController extends Controller
         ];
 
         // ---------- Cycles ----------
+        $breakdownByCycle = [];
+        foreach (self::CYCLE_GROUPS as $ck => $groups) {
+            foreach ($groups as $g) {
+                $n = 0;
+                $subCounts = [];
+                foreach ($students as $s) {
+                    if (! $this->isActiveAt($s, $today)) continue;
+                    if (str_starts_with((string) $s->statut, 'Suspendu')) continue;
+                    if (! in_array((string) $s->niveau_scolaire, $g['levels'], true)) continue;
+                    $n++;
+                    foreach ($s->subjects as $sub) {
+                        $subCounts[$sub->id] = ($subCounts[$sub->id] ?? 0) + 1;
+                    }
+                }
+                if ($n <= 0) continue;
+                $gSubs = [];
+                foreach ($subjects as $sid => $sub) {
+                    $sn = (int) ($subCounts[$sid] ?? 0);
+                    if ($sn <= 0) continue;
+                    $gSubs[] = [
+                        'label' => self::SUBJECT_SHORT[$sub->code] ?? $sub->nom,
+                        'code' => $sub->code,
+                        'n' => $sn,
+                    ];
+                }
+                $breakdownByCycle[$ck][] = ['label' => $g['label'], 'n' => $n, 'subjects' => $gSubs];
+            }
+        }
+
         $cycles = [];
         foreach (self::CYCLES as $key => $meta) {
             $c = $cur['cycles'][$key] ?? null;
@@ -136,6 +186,7 @@ class DashboardController extends Controller
             }
             $cycles[$key] = $meta + $c + ['rest' => max(0, $c['due'] - $c['paid']), 'levelRows' => $levels,
                 'subjectRows' => $subjRows,
+                'breakdown' => $breakdownByCycle[$key] ?? [],
                 'rate' => $c['due'] > 0 ? round($c['paid'] / $c['due'] * 100) : 0];
         }
 
