@@ -17,8 +17,8 @@ use Illuminate\Support\Collection;
 /**
  * Director dashboard (read-only: never writes, never finalizes invoices).
  * Due / collected per month follow the billing logic: the month's invoices (payments.montant = consumed, payments.paye = paid incl. credit).
- * For the current/future month, active students that have no invoice yet (invoices are generated at month end) are counted
- * with their monthly fee (sum of student_subject.prix) and flagged as an estimate.
+ * Only REAL invoices and real payments are counted: no estimate / projected amount for students without an invoice
+ * (inactive classes have no invoices, so they count for nothing).
  */
 class DashboardController extends Controller
 {
@@ -110,14 +110,21 @@ class DashboardController extends Controller
         foreach (self::CYCLES as $key => $meta) {
             $c = $cur['cycles'][$key] ?? null;
             if ($key === 'other' && (!$c || $c['students'] === 0)) continue;
-            $c = $c ?: ['students'=>0,'due'=>0,'paid'=>0,'levels'=>[]];
+            $c = $c ?: ['students'=>0,'due'=>0,'paid'=>0,'levels'=>[],'subjects'=>[]];
             $levels = [];
             foreach (Student::NIVEAUX_SCOLAIRES as $lv) {
                 if (self::cycleOf($lv) !== $key) continue;
                 $levels[] = ['label' => self::LEVELS_AR[$lv] ?? $lv, 'n' => $c['levels'][$lv] ?? 0];
             }
             if ($key === 'other' && isset($c['levels'][''])) $levels[] = ['label'=>'غير محدد','n'=>$c['levels']['']];
+            $subjRows = [];
+            foreach ($subjects as $sid => $sub) {
+                $n = (int) (($c['subjects'][$sid] ?? 0));
+                if ($n <= 0) continue;
+                $subjRows[] = ['label' => $sub->nom, 'code' => $sub->code, 'n' => $n];
+            }
             $cycles[$key] = $meta + $c + ['rest' => max(0, $c['due'] - $c['paid']), 'levelRows' => $levels,
+                'subjectRows' => $subjRows,
                 'rate' => $c['due'] > 0 ? round($c['paid'] / $c['due'] * 100) : 0];
         }
 
@@ -134,12 +141,13 @@ class DashboardController extends Controller
         $slots = TimetableSlot::with(['subject', 'teacher', 'schoolClass.room'])->get();
         $subjectRows = [];
         foreach ($subjects as $sid => $sub) {
-            $act = $students->filter(fn ($s) => $this->isActiveAt($s, $end) && $s->subjects->contains('id', $sid));
+            // only students actually invoiced for this subject in the period (inactive classes/subjects are not counted)
+            $act = collect(array_keys($cur['subjStudents'][$sid] ?? []));
             $teachers = $sub->teachers->map(fn ($t) => $t->full_name)
                 ->merge($slots->where('subject_id', $sid)->map(fn ($sl) => $sl->teacher?->full_name))
                 ->filter()->unique()->values();
             $due = $cur['bySubject'][$sid] ?? 0;
-            if ($act->isEmpty() && $due <= 0) continue;
+            if ($due <= 0) continue;
             $subjectRows[] = ['name' => $sub->nom, 'teachers' => $teachers->implode('، '), 'students' => $act->count(), 'due' => $due];
         }
         usort($subjectRows, fn ($a, $b) => $b['due'] <=> $a['due']);
@@ -264,14 +272,14 @@ class DashboardController extends Controller
     /** Due/paid aggregated over every month of [$a, $b]. */
     private function periodStats(Collection $students, Carbon $a, Carbon $b, string $curPer, bool $full = true): array
     {
-        $r = ['due' => 0.0, 'paid' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [],
+        $r = ['due' => 0.0, 'paid' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
             'active' => 0, 'suspended' => 0, 'new' => 0, 'left' => 0];
         $pers = [];
         for ($m = $a->copy()->startOfMonth(); $m->lte($b); $m->addMonthNoOverflow()) $pers[] = $m->format('Y-m');
 
         foreach ($students as $s) {
             $cy = self::cycleOf($s->niveau_scolaire);
-            $r['cycles'][$cy] ??= ['students' => 0, 'due' => 0.0, 'paid' => 0.0, 'levels' => []];
+            $r['cycles'][$cy] ??= ['students' => 0, 'due' => 0.0, 'paid' => 0.0, 'levels' => [], 'subjects' => []];
             foreach ($pers as $per) {
                 $mEnd = Carbon::createFromFormat('Y-m-d', $per.'-01')->endOfMonth();
                 $inv = $s->payments->where('periode', $per);
@@ -281,15 +289,10 @@ class DashboardController extends Controller
                         $r['cycles'][$cy]['due'] += (float) $pm->montant; $r['cycles'][$cy]['paid'] += (float) $pm->paye;
                         if ($full) {
                             $lines = is_array($pm->details) ? $pm->details : [];
-                            if ($lines) foreach ($lines as $l) { $sid = (int) ($l['subject_id'] ?? 0); $r['bySubject'][$sid] = ($r['bySubject'][$sid] ?? 0) + (float) ($l['amount'] ?? 0); }
+                            if ($lines) foreach ($lines as $l) { $sid = (int) ($l['subject_id'] ?? 0); $r['bySubject'][$sid] = ($r['bySubject'][$sid] ?? 0) + (float) ($l['amount'] ?? 0); $r['subjStudents'][$sid][$s->id] = true; }
                             else foreach ($s->subjects as $sub) { $r['bySubject'][$sub->id] = ($r['bySubject'][$sub->id] ?? 0) + (float) $sub->pivot->prix; }
                         }
                     }
-                } elseif ($per >= $curPer && $this->isActiveAt($s, $mEnd) && !in_array($s->statut, self::LEFT, true)) {
-                    // invoice not generated yet (month-end): monthly fee from the student's subject prices
-                    $fee = $s->monthlyFeeAmount();
-                    $r['due'] += $fee; $r['estimated'] += $fee; $r['cycles'][$cy]['due'] += $fee;
-                    if ($full) foreach ($s->subjects as $sub) { $r['bySubject'][$sub->id] = ($r['bySubject'][$sub->id] ?? 0) + (float) ($sub->pivot->prix ?? $sub->prix); }
                 }
             }
             if ($this->isActiveAt($s, $b)) {
@@ -298,6 +301,12 @@ class DashboardController extends Controller
                 $lv = (string) $s->niveau_scolaire;
                 $r['cycles'][$cy]['levels'][$lv] = ($r['cycles'][$cy]['levels'][$lv] ?? 0) + 1;
                 if ($s->statut === \App\Services\SessionBilling::SUSPENDED) $r['suspended']++;
+                // per-subject headcount: same active set as the card, excluding suspended
+                if (!str_starts_with((string) $s->statut, 'Suspendu')) {
+                    foreach ($s->subjects as $sub) {
+                        $r['cycles'][$cy]['subjects'][$sub->id] = ($r['cycles'][$cy]['subjects'][$sub->id] ?? 0) + 1;
+                    }
+                }
             }
             if ($s->date_inscription && $s->date_inscription->betweenIncluded($a, $b)) $r['new']++;
             if ($this->leftBetween($s, $a, $b)) $r['left']++;

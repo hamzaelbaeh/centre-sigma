@@ -46,6 +46,9 @@
 .sd .cyc .lv{display:flex;flex-wrap:wrap;gap:6px}
 .sd .cyc .lv span{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 10px;font-size:12px}
 .sd .cyc .lv span.z{opacity:.5}
+.sd .cyc .subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.22)}
+.sd .cyc .subs .k{width:100%;padding:0;background:none;font-size:11px;opacity:.85;font-weight:700}
+.sd .cyc .subs span{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 10px;font-size:12px}
 .sd .cyc .bar{background:rgba(255,255,255,.25)}
 .sd table{width:100%;border-collapse:collapse;font-size:13px}
 .sd th{background:#f1f5f9;color:#334155;font-weight:800;padding:9px 8px;text-align:right;white-space:nowrap}
@@ -115,7 +118,6 @@
   <div class="kpis">
     <div class="kpi" style="--c:#081f52"><div class="t">الواجب</div><div class="v"><span class="num">{{ $f($kpi['due']) }}</span> <small>درهم</small></div>
       <div class="d">{!! $delta($kpi['due'], $kpiPrev['due']) !!}</div>
-      @if($kpi['estimated'] > 0)<div class="d">منها <span class="num">{{ $f($kpi['estimated']) }}</span> تقديري (الفاتورة كتخرج فآخر الشهر)</div>@endif
     </div>
     <div class="kpi" style="--c:#16a34a"><div class="t">المحصل</div><div class="v"><span class="num">{{ $f($kpi['paid']) }}</span> <small>درهم</small></div>
       <div class="d">{!! $delta($kpi['paid'], $kpiPrev['paid']) !!}</div>
@@ -151,6 +153,14 @@
       <div class="lv">@foreach($c['levelRows'] as $lv)<span class="{{ $lv['n'] ? '' : 'z' }}">{{ $lv['label'] }}: <b class="num">{{ $lv['n'] }}</b></span>@endforeach</div>
       <div class="bar"><span style="width:{{ min(100,$c['rate']) }}%"></span></div>
       <div style="font-size:11.5px;opacity:.85;margin-top:4px">نسبة التحصيل <span class="num">{{ $c['rate'] }}%</span></div>
+      @if(!empty($c['subjectRows']))
+      <div class="subs">
+        <span class="k">المواد</span>
+        @foreach($c['subjectRows'] as $su)
+          <span title="{{ $su['code'] }}">{{ $su['label'] }}: <b class="num">{{ $su['n'] }}</b></span>
+        @endforeach
+      </div>
+      @endif
     </div>
     @endforeach
   </div>
