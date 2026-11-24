@@ -47,11 +47,44 @@ class ClassController extends Controller
         return redirect()->route('classes.index')->with('success', __('Classe créée.').($n ? ' '.__(':n mensualité(s) générée(s).', ['n' => $n]) : ''));
     }
 
-    public function show(SchoolClass $class)
+    public function show(Request $request, SchoolClass $class)
     {
-        $class->load(['teacher','students','subjects','timetableSlots.subject','room']);
+        $class->load(['teacher','students.subjects','subjects','timetableSlots.subject','room']);
+
+        $niveauOrder = array_flip(Student::NIVEAUX_SCOLAIRES);
+        $niveaux = $class->students
+            ->pluck('niveau_scolaire')
+            ->filter()
+            ->unique()
+            ->sortBy(fn ($n) => $niveauOrder[$n] ?? 999)
+            ->values();
+
+        $subjects = $class->students
+            ->flatMap(fn ($s) => $s->subjects)
+            ->unique('id')
+            ->sortBy('nom')
+            ->values();
+
+        $filterNiveau = trim((string) $request->query('niveau', ''));
+        $matiere = $request->query('matiere', '');
+        $filterSubjectId = ($matiere !== '' && $matiere !== null) ? (int) $matiere : 0;
+
+        $students = $class->students;
+        if ($filterNiveau !== '') {
+            $students = $students->where('niveau_scolaire', $filterNiveau);
+        }
+        if ($filterSubjectId > 0) {
+            $students = $students->filter(fn ($s) => $s->subjects->contains('id', $filterSubjectId));
+        }
+        $students = $students->values();
+        $filteredCount = $students->count();
+        $totalCount = $class->students->count();
+
         $assignableStudents = Student::with('schoolClass')->orderBy('nom')->orderBy('prenom')->get();
-        return view('classes.show', compact('class','assignableStudents'));
+        return view('classes.show', compact(
+            'class', 'assignableStudents', 'students', 'niveaux', 'subjects',
+            'filterNiveau', 'filterSubjectId', 'filteredCount', 'totalCount'
+        ));
     }
 
     public function edit(SchoolClass $class)

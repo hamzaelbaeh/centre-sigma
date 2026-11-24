@@ -6,10 +6,44 @@
   <a class="btn btn-ghost" href="{{ route('classes.edit',$class) }}">{{ __('Modifier') }}</a>
   <a class="btn btn-ghost" href="{{ route('classes.index') }}">{{ __('Retour') }}</a>
 </div></div>
+
+<form class="filters card" method="GET" action="{{ route('classes.show', $class) }}">
+  <label>{{ __('Niveau') }}
+    <select name="niveau" onchange="this.form.submit()">
+      <option value="">{{ __('Tous') }}</option>
+      @foreach($niveaux as $niv)
+        <option value="{{ $niv }}" @selected($filterNiveau === $niv)>{{ __($niv) }}</option>
+      @endforeach
+    </select>
+  </label>
+  <label>{{ __('Matière') }}
+    <select name="matiere" onchange="this.form.submit()">
+      <option value="">{{ __('Toutes') }}</option>
+      @foreach($subjects as $sub)
+        <option value="{{ $sub->id }}" @selected($filterSubjectId === (int) $sub->id)>{{ $sub->nom }}</option>
+      @endforeach
+    </select>
+  </label>
+  <button class="btn btn-gold" type="submit">{{ __('Filtrer') }}</button>
+</form>
 <div class="grid grid-2">
 <div class="card">
-  <h3>{{ __('Élèves') }} ({{ $class->students->count() }})</h3>
-  <ul>@forelse($class->students as $s)<li>{{ $s->full_name }}@if($s->niveau_scolaire) <span class="muted">· {{ __($s->niveau_scolaire) }}</span>@endif</li>@empty<li class="muted">{{ __('Aucun élève') }}</li>@endforelse</ul>
+  <h3>{{ __('Élèves') }} ({{ ($filterNiveau !== '' || $filterSubjectId > 0) ? $filteredCount.' / '.$totalCount : $totalCount }})</h3>
+  <ul>
+    @forelse($students as $s)
+      <li>
+        {{ $s->full_name }}
+        @if($s->niveau_scolaire)
+          <span class="muted">· {{ __($s->niveau_scolaire) }}</span>
+        @endif
+        @if($s->relationLoaded('subjects') && $s->subjects->isNotEmpty())
+          <span class="muted">· {{ $s->subjects->pluck('nom')->join('، ') }}</span>
+        @endif
+      </li>
+    @empty
+      <li class="muted">{{ __('Aucun élève') }}</li>
+    @endforelse
+  </ul>
 
   <h3 style="margin-top:16px">{{ __('Affecter des élèves') }}</h3>
   <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève (class_id vide).') }}</p>
