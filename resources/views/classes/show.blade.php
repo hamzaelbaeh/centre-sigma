@@ -7,23 +7,25 @@
   <a class="btn btn-ghost" href="{{ route('classes.index') }}">{{ __('Retour') }}</a>
 </div></div>
 
-<form class="filters card" method="GET" action="{{ route('classes.show', $class) }}">
-  <label>{{ __('Niveau') }}
-    <select name="niveau" onchange="this.form.submit()">
-      <option value="">{{ __('Tous') }}</option>
+<form class="filters card" method="GET" action="{{ route('classes.show', $class) }}" style="align-items:flex-end">
+  <div class="form-group" style="margin:0;min-width:240px;flex:1 1 240px">
+    <label for="filter-niveau">{{ __('Niveau') }}</label>
+    <select id="filter-niveau" class="form-select" name="niveau" onchange="this.form.submit()" style="width:100%;min-width:240px;color:#1e293b;background:#fff">
+      <option value="all">{{ __('Tous') }}</option>
       @foreach($niveaux as $niv)
         <option value="{{ $niv }}" @selected($filterNiveau === $niv)>{{ __($niv) }}</option>
       @endforeach
     </select>
-  </label>
-  <label>{{ __('Matière') }}
-    <select name="matiere" onchange="this.form.submit()">
-      <option value="">{{ __('Toutes') }}</option>
+  </div>
+  <div class="form-group" style="margin:0;min-width:240px;flex:1 1 240px">
+    <label for="filter-matiere">{{ __('Matière') }}</label>
+    <select id="filter-matiere" class="form-select" name="matiere" onchange="this.form.submit()" style="width:100%;min-width:240px;color:#1e293b;background:#fff">
+      <option value="all">{{ __('Toutes') }}</option>
       @foreach($subjects as $sub)
         <option value="{{ $sub->id }}" @selected($filterSubjectId === (int) $sub->id)>{{ $sub->nom }}</option>
       @endforeach
     </select>
-  </label>
+  </div>
   <button class="btn btn-gold" type="submit">{{ __('Filtrer') }}</button>
 </form>
 <div class="grid grid-2">

@@ -66,8 +66,11 @@ class ClassController extends Controller
             ->values();
 
         $filterNiveau = trim((string) $request->query('niveau', ''));
-        $matiere = $request->query('matiere', '');
-        $filterSubjectId = ($matiere !== '' && $matiere !== null) ? (int) $matiere : 0;
+        if ($filterNiveau === 'all') {
+            $filterNiveau = '';
+        }
+        $matiere = trim((string) $request->query('matiere', ''));
+        $filterSubjectId = ($matiere !== '' && $matiere !== 'all') ? (int) $matiere : 0;
 
         $students = $class->students;
         if ($filterNiveau !== '') {
