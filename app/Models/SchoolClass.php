@@ -15,11 +15,13 @@ class SchoolClass extends Model
     public function teacher(): BelongsTo { return $this->belongsTo(Teacher::class); }
     public function room(): BelongsTo { return $this->belongsTo(Room::class); }
     public function schoolYear(): BelongsTo { return $this->belongsTo(SchoolYear::class); }
-    public function students(): HasMany { return $this->hasMany(Student::class, 'class_id'); }
+    public function students(): BelongsToMany {
+        return $this->belongsToMany(Student::class, 'class_student', 'class_id', 'student_id')->withTimestamps();
+    }
     public function subjects(): BelongsToMany { return $this->belongsToMany(Subject::class, 'class_subject', 'class_id', 'subject_id'); }
     public function timetableSlots(): HasMany { return $this->hasMany(TimetableSlot::class, 'class_id'); }
     public function fee(): HasOne { return $this->hasOne(Fee::class, 'class_id'); }
-    public function getOccupancyAttribute(): int { return $this->students()->where('statut','Actif')->count(); }
+    public function getOccupancyAttribute(): int { return $this->students()->where('students.statut','Actif')->count(); }
 
     /** Period billing: the class is active (its students are invoiced) once its start date is set and reached. */
     public function isActiveOn(\Carbon\CarbonInterface $date): bool

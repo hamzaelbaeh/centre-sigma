@@ -18,7 +18,7 @@ class StudentController extends Controller
 {
     public function index(Request $request)
     {
-        $q = Student::with(['schoolClass','parents']);
+        $q = Student::with(['schoolClass','schoolClasses','parents']);
         if ($search = $request->get('q')) {
             $q->where(function($w) use ($search) {
                 $w->where('nom','like',"%$search%")
@@ -27,7 +27,12 @@ class StudentController extends Controller
                   ->orWhere('telephone','like',"%$search%");
             });
         }
-        if ($request->filled('class_id')) $q->where('class_id', $request->class_id);
+        if ($request->filled('class_id')) {
+            $q->where(function ($w) use ($request) {
+                $w->where('class_id', $request->class_id)
+                    ->orWhereHas('schoolClasses', fn ($c) => $c->where('classes.id', $request->class_id));
+            });
+        }
         if ($request->filled('statut')) $q->where('statut', $request->statut);
         $students = $q->orderBy('nom')->paginate(25)->withQueryString();
         $classes = SchoolClass::orderBy('nom')->get();
@@ -55,6 +60,8 @@ class StudentController extends Controller
             'adresse' => 'nullable|string',
             'niveau_scolaire' => 'nullable|string|in:'.implode(',', \App\Models\Student::NIVEAUX_SCOLAIRES),
             'class_id' => 'nullable|exists:classes,id',
+            'class_ids' => 'nullable|array',
+            'class_ids.*' => 'exists:classes,id',
             'date_inscription' => 'nullable|date',
             'statut' => 'nullable|string',
             'code_massar' => 'nullable|string',
@@ -120,7 +127,12 @@ class StudentController extends Controller
             if ($parent) $parentIds = [$parent->id];
 
             $data['matricule'] = Matricule::next($data['niveau_scolaire'] ?? null);
+            $classIds = $this->requestedClassIds($request, $data);
+            unset($data['class_ids']);
+            $data['class_id'] = $classIds[0] ?? null;
             $student = Student::create($data);
+            $student->schoolClasses()->sync($classIds);
+            $student->refreshPrimaryClassId();
             $student->parents()->sync($parentIds);
             Matricule::refresh($student);
             $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
@@ -135,7 +147,7 @@ class StudentController extends Controller
 
     public function show(Student $student)
     {
-        $student->load(['schoolClass','parents','payments','subjects']);
+        $student->load(['schoolClass','schoolClasses','parents','payments','subjects']);
         $unpaidPayments = $student->payments
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
@@ -171,7 +183,7 @@ class StudentController extends Controller
         $classes = SchoolClass::orderBy('nom')->get();
         $parents = ParentGuardian::orderBy('nom')->get();
         $subjects = Subject::orderBy('nom')->get();
-        $student->load(['parents','subjects','payments']);
+        $student->load(['parents','subjects','payments','schoolClasses','schoolClass']);
         $unpaidPayments = $student->payments
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
@@ -193,6 +205,8 @@ class StudentController extends Controller
             'adresse' => 'nullable|string',
             'niveau_scolaire' => 'nullable|string|in:'.implode(',', \App\Models\Student::NIVEAUX_SCOLAIRES),
             'class_id' => 'nullable|exists:classes,id',
+            'class_ids' => 'nullable|array',
+            'class_ids.*' => 'exists:classes,id',
             'date_inscription' => 'nullable|date',
             'statut' => 'nullable|string',
             'code_massar' => 'nullable|string',
@@ -209,8 +223,12 @@ class StudentController extends Controller
         $parents = $data['parents'] ?? [];
         $subjectIds = $data['subjects'] ?? [];
         $subjectPrix = $data['subject_prix'] ?? [];
-        unset($data['parents'], $data['subjects'], $data['subject_prix']);
+        $classIds = $this->requestedClassIds($request, $data);
+        unset($data['parents'], $data['subjects'], $data['subject_prix'], $data['class_ids']);
+        $data['class_id'] = $classIds[0] ?? null;
         $student->update($data);
+        $student->schoolClasses()->sync($classIds);
+        $student->refreshPrimaryClassId();
         $student->parents()->sync($parents);
         Matricule::refresh($student->fresh());
         $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
@@ -366,6 +384,10 @@ class StudentController extends Controller
 
             if ($student) {
                 $student->update($payload);
+                if (!empty($payload['class_id'])) {
+                    $student->schoolClasses()->syncWithoutDetaching([(int) $payload['class_id']]);
+                    $student->refreshPrimaryClassId();
+                }
                 $this->importLinkParent($student, $data, false);
                 $updated++;
             } else {
@@ -375,6 +397,10 @@ class StudentController extends Controller
                 $payload['school_year_id'] = $yearId;
                 $payload['date_inscription'] = now()->toDateString();
                 $student = Student::create($payload);
+                if (!empty($payload['class_id'])) {
+                    $student->schoolClasses()->syncWithoutDetaching([(int) $payload['class_id']]);
+                    $student->refreshPrimaryClassId();
+                }
                 $this->importLinkParent($student, $data, true);
                 $created++;
             }
@@ -462,5 +488,17 @@ class StudentController extends Controller
         $student->update(['statut' => \App\Services\SessionBilling::WITHDRAWN, 'retire_at' => now()]);
         \App\Models\StudentAlert::where('student_id', $student->id)->whereNull('read_at')->update(['read_at' => now()]);
         return back()->with('success', __('التلميذ تسجّل كمنسحب (ما مهتمش).'));
+    }
+
+    private function requestedClassIds(Request $request, array $data = []): array
+    {
+        if ($request->boolean('class_ids_sync') || $request->exists('class_ids')) {
+            $ids = $request->input('class_ids', []);
+        } elseif (!empty($data['class_id']) || $request->filled('class_id')) {
+            $ids = [$data['class_id'] ?? $request->input('class_id')];
+        } else {
+            $ids = [];
+        }
+        return array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
     }
 }

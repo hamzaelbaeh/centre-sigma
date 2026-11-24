@@ -48,16 +48,17 @@
   </ul>
 
   <h3 style="margin-top:16px">{{ __('Affecter des élèves') }}</h3>
-  <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève (class_id vide).') }}</p>
+  <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.') }}</p>
   <form method="POST" action="{{ route('classes.students.sync', $class) }}">@csrf
     <div class="checkboxes" style="max-height:320px">
       @foreach($assignableStudents as $s)
         <label>
           <input type="checkbox" name="students[]" value="{{ $s->id }}" @checked(collect(old('students', $class->students->pluck('id')->all()))->contains($s->id))>
           {{ $s->full_name }}
-          @if($s->class_id && $s->class_id != $class->id)
-            <span class="muted">({{ $s->schoolClass?->nom }})</span>
-          @elseif(!$s->class_id)
+          @php $other = $s->relationLoaded('schoolClasses') ? $s->schoolClasses->where('id','!=',$class->id) : collect(); @endphp
+          @if($other->isNotEmpty())
+            <span class="muted">({{ $other->pluck('nom')->join('، ') }})</span>
+          @elseif($s->relationLoaded('schoolClasses') ? $s->schoolClasses->isEmpty() : !$s->class_id)
             <span class="muted">({{ __('Non affecté') }})</span>
           @endif
         </label>

@@ -40,7 +40,7 @@
 
 <div class="card" style="margin-top:16px">
   <h3>{{ __('Affecter des élèves') }} <span class="muted" id="assign-filter-count"></span></h3>
-  <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève (class_id vide).') }}</p>
+  <p class="sub" style="margin-bottom:10px">{{ __('Cochez les élèves à affecter à cette classe. Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.') }}</p>
   <div class="filters" style="align-items:flex-end;margin-bottom:12px">
     <div class="form-group" style="margin:0;min-width:240px;flex:1 1 240px">
       <label for="filter-niveau">{{ __('Niveau') }}</label>
@@ -70,9 +70,10 @@
           @if($s->niveau_scolaire)
             <span class="muted">· {{ __($s->niveau_scolaire) }}</span>
           @endif
-          @if($s->class_id && $s->class_id != $class->id)
-            <span class="muted">({{ $s->schoolClass?->nom }})</span>
-          @elseif(!$s->class_id)
+          @php $other = $s->relationLoaded('schoolClasses') ? $s->schoolClasses->where('id','!=',$class->id) : collect(); @endphp
+          @if($other->isNotEmpty())
+            <span class="muted">({{ $other->pluck('nom')->join('، ') }})</span>
+          @elseif($s->relationLoaded('schoolClasses') ? $s->schoolClasses->isEmpty() : !$s->class_id)
             <span class="muted">({{ __('Non affecté') }})</span>
           @endif
         </label>

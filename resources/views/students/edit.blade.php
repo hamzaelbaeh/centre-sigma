@@ -91,7 +91,16 @@
 </div>
 <div class="form-group">
   <label>{{ __('Classe') }} <span class="muted">({{ __('optionnel') }})</span></label>
-  <select class="form-select" style="width:100%" name="class_id"><option value="">—</option>@foreach($classes as $c)<option value="{{ $c->id }}" @selected(old('class_id', $student->class_id ?? '')==$c->id)>{{ $c->nom }}</option>@endforeach</select>
+  @php
+  $selectedClassIds = collect(old('class_ids', $student->relationLoaded('schoolClasses') && $student->schoolClasses->isNotEmpty() ? $student->schoolClasses->pluck('id')->all() : (array_filter([$student->class_id]))))->map(fn($id)=>(int)$id);
+@endphp
+<input type="hidden" name="class_ids_sync" value="1">
+<select class="form-select" style="width:100%;min-height:110px;color:#1e293b;background:#fff" name="class_ids[]" multiple>
+  @foreach($classes as $c)
+    <option value="{{ $c->id }}" @selected($selectedClassIds->contains((int)$c->id))>{{ $c->nom }}</option>
+  @endforeach
+</select>
+<div class="muted" style="margin-top:4px">{{ __('Vous pouvez choisir plusieurs classes.') }}</div>
   <div class="sub">{{ __('يتم توزيع التلاميذ على الأقسام يدوياً من صفحة الأقسام') }}</div>
 </div>
 <div class="form-row">

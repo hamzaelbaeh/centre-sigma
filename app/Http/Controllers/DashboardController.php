@@ -85,7 +85,7 @@ class DashboardController extends Controller
 
         // ---------- Data (read-only) ----------
         $students = Student::with([
-            'subjects', 'parents', 'schoolClass',
+            'subjects', 'parents', 'schoolClass', 'schoolClasses',
             'payments' => fn ($q) => $q->where('statut', '!=', 'Annulé'),
         ])->get();
         $subjects = Subject::with('teachers')->orderBy('id')->get()->keyBy('id');
@@ -212,13 +212,13 @@ class DashboardController extends Controller
         foreach (SchoolClass::with('room')->get() as $cl) {
             $cap = (int) ($cl->capacite ?: $cl->room?->capacite);
             if ($cap <= 0) continue;
-            $n = $students->where('class_id', $cl->id)->filter(fn ($s) => $this->isActiveAt($s, $today))->count();
+            $n = $students->filter(fn ($s) => $this->isActiveAt($s, $today) && $s->schoolClasses->contains('id', $cl->id))->count();
             if ($n >= $cap * 0.9) {
                 $alerts[] = ['level' => $n >= $cap ? 'red' : 'amber', 'title' => $cl->nom.' عامر: '.$n.' / '.$cap,
                     'text' => 'القسم وصل '.round($n / $cap * 100).'% من الطاقة الاستيعابية', 'url' => route('classes.show', $cl)];
             }
         }
-        $noClass = $students->filter(fn ($s) => $this->isActiveAt($s, $today) && !$s->class_id);
+        $noClass = $students->filter(fn ($s) => $this->isActiveAt($s, $today) && $s->schoolClasses->isEmpty());
         if ($noClass->isNotEmpty()) {
             $alerts[] = ['level' => 'blue', 'title' => $noClass->count().' تلاميذ بلا قسم',
                 'text' => 'خاصهم يتوزعو على الأقسام باش تتحسب الحصص ديالهم من استعمال الزمن', 'url' => route('classes.index')];

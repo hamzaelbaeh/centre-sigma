@@ -14,7 +14,7 @@ class ClassController extends Controller
     public function index()
     {
         $classes = SchoolClass::with(['teacher','students','room'])->withCount(['students as occupancy' => function($q){
-            $q->where('statut','Actif');
+            $q->where('students.statut','Actif');
         }])->orderBy('nom')->get();
         return view('classes.index', compact('classes'));
     }
@@ -83,7 +83,7 @@ class ClassController extends Controller
         $filteredCount = $students->count();
         $totalCount = $class->students->count();
 
-        $assignableStudents = Student::with(['schoolClass','subjects'])->orderBy('nom')->orderBy('prenom')->get();
+        $assignableStudents = Student::with(['schoolClass','schoolClasses','subjects'])->orderBy('nom')->orderBy('prenom')->get();
         return view('classes.show', compact(
             'class', 'assignableStudents', 'students', 'niveaux', 'subjects',
             'filterNiveau', 'filterSubjectId', 'filteredCount', 'totalCount'
@@ -95,7 +95,7 @@ class ClassController extends Controller
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
         $class->load('students.subjects');
-        $assignableStudents = Student::with(['schoolClass','subjects'])->orderBy('nom')->orderBy('prenom')->get();
+        $assignableStudents = Student::with(['schoolClass','schoolClasses','subjects'])->orderBy('nom')->orderBy('prenom')->get();
 
         $niveauOrder = array_flip(Student::NIVEAUX_SCOLAIRES);
         $niveaux = $assignableStudents
@@ -143,8 +143,8 @@ class ClassController extends Controller
     }
 
     /**
-     * Sync students assigned to this class (manual assignment).
-     * Checked students get class_id = this class; previously assigned but unchecked get class_id = null.
+     * Sync membership for THIS class only. Students stay in their other classes.
+     * students.class_id is kept as the first (lowest id) attached class.
      */
     public function syncStudents(Request $request, SchoolClass $class)
     {
@@ -153,13 +153,13 @@ class ClassController extends Controller
             'students.*' => 'exists:students,id',
         ]);
         $ids = array_values(array_unique(array_map('intval', $data['students'] ?? [])));
-
-        Student::where('class_id', $class->id)
-            ->whereNotIn('id', $ids ?: [0])
-            ->update(['class_id' => null]);
-
-        if (!empty($ids)) {
-            Student::whereIn('id', $ids)->update(['class_id' => $class->id]);
+        $previous = $class->students()->pluck('students.id')->all();
+        $class->students()->sync($ids);
+        $affected = array_values(array_unique(array_merge($previous, $ids)));
+        if ($affected) {
+            foreach (Student::whereIn('id', $affected)->get() as $st) {
+                $st->refreshPrimaryClassId();
+            }
         }
 
         return back()->with('success', __('Affectation des élèves mise à jour.'));
