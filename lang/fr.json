@@ -595,5 +595,11 @@
   "Le groupe n'a pas encore commencé : aucune facture n'est créée. Enregistrez l'élève en « Non payé ».": "Le groupe n'a pas encore commencé : aucune facture n'est créée. Enregistrez l'élève en « Non payé ».",
   "Séances corrigées : :old → :new (:subject).": "Séances corrigées : :old → :new (:subject).",
   "Séances comptées du début du mois (ou de l'inscription) jusqu'à aujourd'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.": "Séances comptées du début du mois (ou de l'inscription) jusqu'à aujourd'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.",
-  "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)": "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)"
+  "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)": "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)",
+  "Niveaux": "Niveaux",
+  "Vous pouvez choisir un ou plusieurs niveaux. Le bouton + élève proposera uniquement les élèves de ces niveaux.": "Vous pouvez choisir un ou plusieurs niveaux. Le bouton + élève proposera uniquement les élèves de ces niveaux.",
+  "Élèves de la classe": "Élèves de la classe",
+  "Élèves correspondant aux niveaux choisis": "Élèves correspondant aux niveaux choisis",
+  "Aucun élève correspondant à ces niveaux": "Aucun élève correspondant à ces niveaux",
+  "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes."
 }

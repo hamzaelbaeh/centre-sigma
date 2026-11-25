@@ -595,5 +595,11 @@
   "Le groupe n'a pas encore commencé : aucune facture n'est créée. Enregistrez l'élève en « Non payé ».": "القسم باقي ما بدا: ما كاتدار حتى فاتورة. سجل التلميذ «غير مؤدى».",
   "Séances corrigées : :old → :new (:subject).": "تم تصحيح الحصص: :old ← :new (:subject).",
   "Séances comptées du début du mois (ou de l'inscription) jusqu'à aujourd'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.": "الحصص المحتسبة من بداية الشهر (أو من التسجيل) إلى اليوم، للعلم فقط. الفوترة أصبحت بنظام الفترات ولا تعتمد على عدد الحصص.",
-  "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)": "إنشاء فواتير شهر :m؟ (فقط للتلاميذ الذين بدأ قسمهم)"
+  "Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)": "إنشاء فواتير شهر :m؟ (فقط للتلاميذ الذين بدأ قسمهم)",
+  "Niveaux": "المستويات",
+  "Vous pouvez choisir un ou plusieurs niveaux. Le bouton + élève proposera uniquement les élèves de ces niveaux.": "تقدر تختار مستوى واحد أو أكثر. زر + تلميذ كيعرض غير التلاميذ المسجلين فهاد المستويات.",
+  "Élèves de la classe": "تلاميذ القسم",
+  "Élèves correspondant aux niveaux choisis": "التلاميذ المناسبون للمستويات المختارة",
+  "Aucun élève correspondant à ces niveaux": "ما كاين حتى تلميذ بهاد المستويات",
+  "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "ألغِ التحديد لإزالة التلميذ من هذا القسم فقط؛ يبقى في أقسامه الأخرى."
 }

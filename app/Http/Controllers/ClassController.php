@@ -6,6 +6,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\ClassNiveaux;
 use App\Services\PeriodBilling;
 use Illuminate\Http\Request;
 
@@ -23,7 +24,8 @@ class ClassController extends Controller
     {
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
-        return view('classes.create', compact('teachers','rooms'));
+        $selectedNiveaux = old('niveaux', []);
+        return view('classes.create', compact('teachers','rooms','selectedNiveaux'));
     }
 
     public function store(Request $request)
@@ -31,6 +33,8 @@ class ClassController extends Controller
         $data = $request->validate([
             'nom' => 'required|string',
             'niveau' => 'nullable|string',
+            'niveaux' => 'nullable|array',
+            'niveaux.*' => 'nullable|string|in:'.implode(',', Student::NIVEAUX_SCOLAIRES),
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
@@ -42,7 +46,11 @@ class ClassController extends Controller
             $room = Room::find($data['room_id']);
             $data['salle'] = $room?->nom;
         }
+        $niveaux = ClassNiveaux::ordered($request->input('niveaux', []));
+        unset($data['niveaux']);
+        $data['niveau'] = $niveaux ? ClassNiveaux::summarize($niveaux) : ($data['niveau'] ?? null);
         $class = SchoolClass::create($data);
+        $class->syncLevels($niveaux);
         $n = PeriodBilling::generateForClass($class);
         return redirect()->route('classes.index')->with('success', __('Classe créée.').($n ? ' '.__(':n mensualité(s) générée(s).', ['n' => $n]) : ''));
     }
@@ -94,23 +102,17 @@ class ClassController extends Controller
     {
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
-        $class->load('students.subjects');
-        $assignableStudents = Student::with(['schoolClass','schoolClasses','subjects'])->orderBy('nom')->orderBy('prenom')->get();
+        $class->load(['students.schoolClasses','students.subjects','classLevels']);
+        $members = $class->students->sortBy(fn ($s) => [$s->nom, $s->prenom])->values();
+        $memberIds = $members->pluck('id')->all();
+        $addableStudents = Student::with(['schoolClasses','subjects'])
+            ->whereNotIn('id', $memberIds ?: [0])
+            ->orderByRaw("CASE WHEN statut = 'Actif' THEN 0 ELSE 1 END")
+            ->orderBy('nom')->orderBy('prenom')
+            ->get();
+        $selectedNiveaux = old('niveaux', $class->levelList());
 
-        $niveauOrder = array_flip(Student::NIVEAUX_SCOLAIRES);
-        $niveaux = $assignableStudents
-            ->pluck('niveau_scolaire')
-            ->filter()
-            ->unique()
-            ->sortBy(fn ($n) => $niveauOrder[$n] ?? 999)
-            ->values();
-        $subjects = $assignableStudents
-            ->flatMap(fn ($s) => $s->subjects)
-            ->unique('id')
-            ->sortBy('nom')
-            ->values();
-
-        return view('classes.edit', compact('class','teachers','rooms','assignableStudents','niveaux','subjects'));
+        return view('classes.edit', compact('class','teachers','rooms','members','addableStudents','selectedNiveaux'));
     }
 
     public function update(Request $request, SchoolClass $class)
@@ -118,6 +120,8 @@ class ClassController extends Controller
         $data = $request->validate([
             'nom' => 'required|string',
             'niveau' => 'nullable|string',
+            'niveaux' => 'nullable|array',
+            'niveaux.*' => 'nullable|string|in:'.implode(',', Student::NIVEAUX_SCOLAIRES),
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
@@ -130,7 +134,16 @@ class ClassController extends Controller
             $data['room_id'] = null;
             $data['salle'] = null;
         }
+        $niveaux = ClassNiveaux::ordered($request->input('niveaux', []));
+        unset($data['niveaux']);
+        $currentLevels = $class->levelList();
+        if ($niveaux !== $currentLevels) {
+            $data['niveau'] = ClassNiveaux::summarize($niveaux);
+        } else {
+            unset($data['niveau']);
+        }
         $class->update($data);
+        $class->syncLevels($niveaux);
         // class started (date_debut set/changed and reached): create its students' missing invoices from the start month
         $n = $class->wasChanged('date_debut') ? PeriodBilling::generateForClass($class->fresh()) : 0;
         return redirect()->route('classes.index')->with('success', __('Classe mise à jour.').($n ? ' '.__(':n mensualité(s) générée(s).', ['n' => $n]) : ''));
@@ -154,6 +167,13 @@ class ClassController extends Controller
         ]);
         $ids = array_values(array_unique(array_map('intval', $data['students'] ?? [])));
         $previous = $class->students()->pluck('students.id')->all();
+        $prevSorted = $previous;
+        $newSorted = $ids;
+        sort($prevSorted);
+        sort($newSorted);
+        if ($prevSorted === $newSorted) {
+            return back()->with('success', __('Affectation des élèves mise à jour.'));
+        }
         $class->students()->sync($ids);
         $affected = array_values(array_unique(array_merge($previous, $ids)));
         if ($affected) {

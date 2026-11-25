@@ -22,6 +22,28 @@ class SchoolClass extends Model
     public function timetableSlots(): HasMany { return $this->hasMany(TimetableSlot::class, 'class_id'); }
     public function fee(): HasOne { return $this->hasOne(Fee::class, 'class_id'); }
     public function getOccupancyAttribute(): int { return $this->students()->where('students.statut','Actif')->count(); }
+    public function classLevels(): HasMany { return $this->hasMany(ClassLevel::class, 'class_id'); }
+
+    public function levelList(): array
+    {
+        $this->loadMissing('classLevels');
+        return \App\Services\ClassNiveaux::ordered($this->classLevels->pluck('niveau')->all());
+    }
+
+    public function syncLevels(array $niveaux): void
+    {
+        $niveaux = \App\Services\ClassNiveaux::ordered($niveaux);
+        $current = \App\Services\ClassNiveaux::ordered($this->classLevels()->pluck('niveau')->all());
+        if ($current === $niveaux) {
+            return;
+        }
+        $this->classLevels()->delete();
+        foreach ($niveaux as $niveau) {
+            $this->classLevels()->create(['niveau' => $niveau]);
+        }
+        $this->unsetRelation('classLevels');
+    }
+
 
     /** Period billing: the class is active (its students are invoiced) once its start date is set and reached. */
     public function isActiveOn(\Carbon\CarbonInterface $date): bool
