@@ -18,7 +18,8 @@ use Carbon\CarbonInterface;
  *    periods from the one containing the student's start date up to period 6 (day 1-5 => 6/6 = full price,
  *    day 26+ => 1/6). Following months are full price.
  *  - Start date = the later of the student's date_inscription and his class's date_debut (class start).
- *  - NO invoice while the student has no class, or his class has no date_debut / has not started yet.
+ *  - NO invoice while the student has no class, or his class has not started yet (date_debut in the future).
+ *    A class without date_debut is treated as already running (bill from the later of month start and date_inscription).
  *  - Amounts are rounded to 2 decimals per subject; 6/6 is exactly the monthly price.
  * Teacher pay is not concerned here.
  */
@@ -58,11 +59,11 @@ class PeriodBilling
      */
     public static function billingStart(?SchoolClass $class, ?CarbonInterface $inscription, string $periode): ?Carbon
     {
-        if (!$class || !$class->date_debut) return null;
+        if (!$class) return null;
         $monthStart = Carbon::createFromFormat('Y-m-d', $periode.'-01')->startOfDay();
         $monthEnd = $monthStart->copy()->endOfMonth()->startOfDay();
         $start = $monthStart->copy();
-        if ($class->date_debut->gt($start)) $start = $class->date_debut->copy()->startOfDay();
+        if ($class->date_debut && $class->date_debut->gt($start)) $start = $class->date_debut->copy()->startOfDay();
         if ($inscription && Carbon::parse($inscription)->startOfDay()->gt($start)) $start = Carbon::parse($inscription)->startOfDay();
         return $start->gt($monthEnd) ? null : $start;
     }
