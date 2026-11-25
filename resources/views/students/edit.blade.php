@@ -92,15 +92,17 @@
 <div class="form-group">
   <label>{{ __('Classe') }} <span class="muted">({{ __('optionnel') }})</span></label>
   @php
-  $selectedClassIds = collect(old('class_ids', $student->relationLoaded('schoolClasses') && $student->schoolClasses->isNotEmpty() ? $student->schoolClasses->pluck('id')->all() : (array_filter([$student->class_id]))))->map(fn($id)=>(int)$id);
-@endphp
-<input type="hidden" name="class_ids_sync" value="1">
-<select class="form-select" style="width:100%;min-height:110px;color:#1e293b;background:#fff" name="class_ids[]" multiple>
-  @foreach($classes as $c)
-    <option value="{{ $c->id }}" @selected($selectedClassIds->contains((int)$c->id))>{{ $c->nom }}</option>
-  @endforeach
-</select>
-<div class="muted" style="margin-top:4px">{{ __('Vous pouvez choisir plusieurs classes.') }}</div>
+    $currentClasses = ($student->relationLoaded('schoolClasses') && $student->schoolClasses->isNotEmpty())
+      ? $student->schoolClasses
+      : collect($student->schoolClass ? [$student->schoolClass] : []);
+  @endphp
+  <input type="hidden" name="class_ids_sync" value="1">
+  @forelse($currentClasses as $c)
+    <input type="hidden" name="class_ids[]" value="{{ $c->id }}">
+    <span style="display:inline-block;margin:0 6px 6px 0;padding:6px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;font-weight:600">{{ $c->nom }}</span>
+  @empty
+    <div class="muted">{{ __('Aucune classe') }}</div>
+  @endforelse
   <div class="sub">{{ __('يتم توزيع التلاميذ على الأقسام يدوياً من صفحة الأقسام') }}</div>
 </div>
 <div class="form-row">
@@ -108,9 +110,154 @@
  <div class="form-group"><label>{{ __('Code Massar') }}</label><input class="form-input" style="width:100%" name="code_massar" value="{{ old('code_massar', $student->code_massar ?? '') }}"></div>
 </div>
 <div class="form-group"><label>{{ __('Photo') }}</label><input class="form-input" style="width:100%" type="file" name="photo" accept="image/*"></div>
-<div class="form-group"><label>{{ __('Parent / Tuteur') }}</label><div class="checkboxes">@foreach($parents as $p)<label><input type="checkbox" name="parents[]" value="{{ $p->id }}" @checked(collect(old('parents', isset($student)?$student->parents->pluck('id')->all():[]))->contains($p->id))> {{ $p->full_name }}</label>@endforeach</div></div>
+<div class="form-group">
+  <label>{{ __('Parent / Tuteur') }}</label>
+  @forelse($student->parents as $p)
+    <input type="hidden" name="parents[]" value="{{ $p->id }}">
+    <div style="padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;margin-bottom:6px">
+      <strong>{{ $p->full_name }}</strong>
+      @if($p->telephone)
+        <span class="muted" dir="ltr" style="margin-inline-start:8px">{{ $p->telephone }}</span>
+      @endif
+    </div>
+  @empty
+    <div class="muted">{{ __('Aucun parent') }}</div>
+  @endforelse
+</div>
 
-@include('students.partials.subjects')
+@php
+    $enrolledIds = collect(old('subjects', $student->subjects->pluck('id')->all()))->map(fn($id)=>(int)$id);
+    $oldPrix = old('subject_prix', []);
+@endphp
+<div class="form-group" id="student-subjects-section">
+  <label>{{ __('Matières') }}</label>
+  <div id="enrolled-subjects" style="display:flex;flex-direction:column;gap:8px">
+    @foreach($subjects as $sub)
+      @if(!$enrolledIds->contains((int)$sub->id)) @continue @endif
+      @php
+        $pivotPrix = $student->subjects->firstWhere('id', $sub->id)?->pivot?->prix;
+        $defaultPrix = $oldPrix[$sub->id] ?? $oldPrix[(string)$sub->id] ?? ($pivotPrix !== null && $pivotPrix !== '' ? $pivotPrix : $sub->prix);
+      @endphp
+      <div class="subject-enroll-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #eee" data-subject-id="{{ $sub->id }}">
+        <label style="display:flex;align-items:center;gap:8px;min-width:220px;margin:0">
+          <input type="checkbox" class="subject-check" name="subjects[]" value="{{ $sub->id }}" data-default-prix="{{ $sub->prix }}" data-spm="{{ $sub->sessions_per_month }}" @checked(true)>
+          <span>{{ $sub->nom }} <span class="muted">({{ number_format((float)$sub->prix, 2, ',', ' ') }} DH)</span></span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;margin:0">
+          <span class="muted">{{ __('Prix facturé') }}</span>
+          <input class="form-input subject-prix" style="width:110px" type="number" step="0.01" min="0"
+                 name="subject_prix[{{ $sub->id }}]" value="{{ $defaultPrix }}"
+                 data-subject-id="{{ $sub->id }}">
+          <span class="muted">DH</span>
+        </label>
+      </div>
+    @endforeach
+  </div>
+  <div style="margin-top:10px">
+    <button type="button" class="btn btn-ghost" id="add-subject-btn" aria-expanded="false">+</button>
+    <div id="add-subject-list" hidden style="margin-top:8px;border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:#fff">
+      <div class="sub" style="margin-bottom:6px">{{ __('Choisir une matière à ajouter') }}</div>
+      <div id="add-subject-options">
+        @foreach($subjects as $sub)
+          <button type="button" class="btn btn-sm btn-ghost add-subject-option" data-id="{{ $sub->id }}" data-nom="{{ $sub->nom }}" data-prix="{{ $sub->prix }}" data-spm="{{ $sub->sessions_per_month }}" style="display:{{ $enrolledIds->contains((int)$sub->id) ? 'none' : 'block' }};width:100%;text-align:start;margin:2px 0">
+            {{ $sub->nom }} <span class="muted">({{ number_format((float)$sub->prix, 2, ',', ' ') }} DH)</span>
+          </button>
+        @endforeach
+      </div>
+      <div class="muted" id="add-subject-empty" style="display:none">{{ __('Aucune matière restante') }}</div>
+    </div>
+  </div>
+  <div style="margin-top:10px;font-weight:600">{{ __('Total mensuel estimé') }} : <span id="subjects-total">0,00</span> DH</div>
+</div>
+<script>
+(function(){
+  const section = document.getElementById('student-subjects-section');
+  if (!section) return;
+  const totalEl = document.getElementById('subjects-total');
+  const enrolled = document.getElementById('enrolled-subjects');
+  const addBtn = document.getElementById('add-subject-btn');
+  const list = document.getElementById('add-subject-list');
+  const empty = document.getElementById('add-subject-empty');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function fmt(n){
+    return n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function enrolledIds(){
+    return new Set(Array.from(section.querySelectorAll('.subject-enroll-row .subject-check')).map(c => c.value));
+  }
+  function refreshOptions(){
+    const ids = enrolledIds();
+    let left = 0;
+    section.querySelectorAll('.add-subject-option').forEach(btn => {
+      const show = !ids.has(btn.dataset.id);
+      btn.style.display = show ? 'block' : 'none';
+      if (show) left++;
+    });
+    if (empty) empty.style.display = left ? 'none' : 'block';
+  }
+  function recalc(){
+    let sum = 0;
+    section.querySelectorAll('.subject-enroll-row').forEach(row => {
+      const check = row.querySelector('.subject-check');
+      const prixInput = row.querySelector('.subject-prix');
+      if (!check || !prixInput) return;
+      prixInput.disabled = !check.checked;
+      if (check.checked) {
+        const v = parseFloat(prixInput.value);
+        if (!isNaN(v)) sum += v;
+      }
+    });
+    if (totalEl) totalEl.textContent = fmt(sum);
+    refreshOptions();
+  }
+  function addSubject(id, nom, prix, spm){
+    if (enrolledIds().has(String(id))) {
+      const row = section.querySelector('.subject-enroll-row[data-subject-id="'+id+'"]');
+      const check = row && row.querySelector('.subject-check');
+      if (check && !check.checked) { check.checked = true; recalc(); }
+      return;
+    }
+    const prixFmt = Number(prix).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+    const wrap = document.createElement('div');
+    wrap.className = 'subject-enroll-row';
+    wrap.dataset.subjectId = id;
+    wrap.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #eee';
+    wrap.innerHTML = '<label style="display:flex;align-items:center;gap:8px;min-width:220px;margin:0">'
+      + '<input type="checkbox" class="subject-check" name="subjects[]" value="'+esc(id)+'" data-default-prix="'+esc(prix)+'" data-spm="'+esc(spm)+'" checked>'
+      + '<span>'+esc(nom)+' <span class="muted">('+esc(prixFmt)+' DH)</span></span></label>'
+      + '<label style="display:flex;align-items:center;gap:6px;margin:0"><span class="muted">{{ __("Prix facturé") }}</span>'
+      + '<input class="form-input subject-prix" style="width:110px" type="number" step="0.01" min="0" name="subject_prix['+esc(id)+']" value="'+esc(prix)+'" data-subject-id="'+esc(id)+'">'
+      + '<span class="muted">DH</span></label>';
+    enrolled.appendChild(wrap);
+    recalc();
+  }
+  addBtn.addEventListener('click', function(){
+    const open = list.hasAttribute('hidden');
+    if (open) list.removeAttribute('hidden'); else list.setAttribute('hidden','');
+    addBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    refreshOptions();
+  });
+  section.addEventListener('click', function(e){
+    const btn = e.target.closest('.add-subject-option');
+    if (!btn) return;
+    addSubject(btn.dataset.id, btn.dataset.nom, btn.dataset.prix, btn.dataset.spm);
+  });
+  section.addEventListener('change', function(e){
+    if (e.target.classList.contains('subject-check')) {
+      const row = e.target.closest('.subject-enroll-row');
+      const prixInput = row && row.querySelector('.subject-prix');
+      if (prixInput && e.target.checked && (prixInput.value === '' || prixInput.disabled)) {
+        prixInput.value = e.target.dataset.defaultPrix || '0';
+      }
+    }
+    recalc();
+  });
+  section.addEventListener('input', function(e){
+    if (e.target.classList.contains('subject-prix')) recalc();
+  });
+  recalc();
+})();
+</script>
 
 <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button>
 </form>

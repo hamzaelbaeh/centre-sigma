@@ -180,15 +180,13 @@ class StudentController extends Controller
 
     public function edit(Student $student)
     {
-        $classes = SchoolClass::orderBy('nom')->get();
-        $parents = ParentGuardian::orderBy('nom')->get();
         $subjects = Subject::orderBy('nom')->get();
         $student->load(['parents','subjects','payments','schoolClasses','schoolClass']);
         $unpaidPayments = $student->payments
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
             ->values();
-        return view('students.edit', compact('student','classes','parents','subjects','unpaidPayments'));
+        return view('students.edit', compact('student','subjects','unpaidPayments'));
     }
 
     public function update(Request $request, Student $student)
