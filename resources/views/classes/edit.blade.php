@@ -24,13 +24,17 @@
 <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button></form>
 
 <div class="card" style="margin-top:16px">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-    <h3 style="margin:0">{{ __('Élèves de la classe') }} ({{ $members->count() }})</h3>
-    <button type="button" class="btn btn-ghost" id="add-student-btn" aria-expanded="false">+ تلميذ</button>
-  </div>
-  <p class="sub" style="margin:8px 0 10px">{{ __('Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.') }}</p>
   <form method="POST" action="{{ route('classes.students.sync', $class) }}">@csrf
-    <div class="checkboxes" style="max-height:320px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <details class="acc-students" style="flex:1 1 240px;margin-top:0">
+        <summary>
+          <div class="acc-summary-row">
+            <span class="acc-arrow" aria-hidden="true"></span>
+            <span>{{ __('Élèves de la classe') }} ({{ $members->count() }})</span>
+          </div>
+        </summary>
+        <p class="sub acc-body-help">{{ __('Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.') }}</p>
+        <div class="checkboxes" style="max-height:320px">
       @forelse($members as $s)
         <label>
           <input type="checkbox" name="students[]" value="{{ $s->id }}" @checked(collect(old('students', $members->pluck('id')->all()))->contains($s->id))>
@@ -49,6 +53,9 @@
       @empty
         <div class="muted">{{ __('Aucun élève') }}</div>
       @endforelse
+        </div>
+      </details>
+      <button type="button" class="btn btn-ghost" id="add-student-btn" aria-expanded="false" style="flex:0 0 auto">+ تلميذ</button>
     </div>
 
     <div id="add-student-panel" hidden style="margin-top:12px;border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:#fff">

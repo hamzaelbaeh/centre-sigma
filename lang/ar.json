@@ -601,5 +601,7 @@
   "Élèves de la classe": "تلاميذ القسم",
   "Élèves correspondant aux niveaux choisis": "التلاميذ المناسبون للمستويات المختارة",
   "Aucun élève correspondant à ces niveaux": "ما كاين حتى تلميذ بهاد المستويات",
-  "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "ألغِ التحديد لإزالة التلميذ من هذا القسم فقط؛ يبقى في أقسامه الأخرى."
+  "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "ألغِ التحديد لإزالة التلميذ من هذا القسم فقط؛ يبقى في أقسامه الأخرى.",
+  "Lycée / Baccalauréat": "ثانوي / باكالوريا",
+  ":n sélectionné(s)": ":n مختار"
 }
