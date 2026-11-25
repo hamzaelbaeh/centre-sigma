@@ -67,7 +67,19 @@
     <button class="btn btn-gold" type="submit" style="margin-top:12px">{{ __('Enregistrer l\'affectation') }}</button>
   </form>
 </div>
+<div>
 <div class="card"><h3>{{ __('Enseignant') }}</h3><p>{{ $class->teacher?->full_name ?: '—' }}</p>
 <a class="btn btn-gold" href="{{ route('timetable.index',['class_id'=>$class->id]) }}">{{ __('Emploi du temps') }}</a></div>
+<div class="card" style="margin-top:16px">
+  <h3>ورقة الغياب</h3>
+  <form method="GET" action="{{ route('classes.attendance_sheet', $class) }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <div class="form-group" style="margin:0;min-width:160px;flex:1 1 160px">
+      <label for="att-month">الشهر</label>
+      <input id="att-month" class="form-input" type="month" name="month" value="{{ now()->format('Y-m') }}" required style="width:100%">
+    </div>
+    <button class="btn btn-gold" type="submit">تحميل PDF</button>
+  </form>
+</div>
+</div>
 </div>
 @endsection

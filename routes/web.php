@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceSheetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\DashboardController;
@@ -59,6 +60,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('parents', ParentController::class)->except(['show']);
     Route::resource('classes', ClassController::class);
     Route::post('classes/{class}/students', [ClassController::class, 'syncStudents'])->name('classes.students.sync');
+    Route::get('classes/{class}/attendance-sheet', [AttendanceSheetController::class, 'download'])->name('classes.attendance_sheet');
     Route::resource('teachers', TeacherController::class)->except(['show']);
     Route::resource('subjects', SubjectController::class)->except(['show']);
 
