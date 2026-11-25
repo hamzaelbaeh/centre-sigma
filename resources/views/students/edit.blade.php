@@ -14,6 +14,25 @@
  @if($unpaidPayments->isEmpty())
   <p class="muted">{{ __('Aucune facture non payée.') }}</p>
  @else
+  <style>
+    #paiement .money-green { background:#dcfce7; color:#166534; padding:3px 8px; border-radius:8px; font-weight:700; font-size:12px; }
+    #paiement .money-neutral { padding:3px 8px; border-radius:8px; font-weight:600; font-size:12px; background:#f1f5f9; color:#334155; }
+    #paiement .pay-form-row td { background:#f8fafc; padding:12px; border-bottom:1px solid #e2e8f0; }
+    #paiement table.data tr:hover + .pay-form-row td { background:#f8fafc; }
+    #paiement .pay-form-inline { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 12px; }
+    #paiement .pay-form-inline .form-group { margin:0; flex:1 1 150px; min-width:130px; }
+    #paiement .pay-form-inline .form-group.pay-submit { flex:0 0 auto; min-width:auto; }
+    #paiement .pay-form-inline .form-input,
+    #paiement .pay-form-inline .form-select { width:100%; }
+    #paiement .pay-form-inline .pay-hint { flex:1 1 100%; margin:0; }
+    html[dir="rtl"] #paiement .money-green,
+    html[dir="rtl"] #paiement .money-neutral { direction:ltr; unicode-bidi:isolate; }
+    @media (max-width: 700px) {
+      #paiement .pay-form-inline .form-group { flex:1 1 100%; min-width:0; }
+      #paiement .pay-form-inline .form-group.pay-submit { flex:1 1 100%; }
+      #paiement .pay-form-inline .pay-submit .btn { width:100%; }
+    }
+  </style>
   <div class="table-wrap">
   <table class="data">
    <thead>
@@ -29,32 +48,60 @@
    </thead>
    <tbody>
    @foreach($unpaidPayments as $p)
+    @php
+      $st = $p->statut;
+      $stBadge = in_array($st, ['Soldé','Payé'], true) ? 'badge-green' : ($st === 'Partiel' ? 'badge-amber' : 'badge-red');
+    @endphp
     <tr>
      <td>{{ $p->type }}</td>
      <td>{{ $p->periode }}</td>
-     <td><span class="ltr-num">{{ number_format($p->montant,2,',',' ') }}</span></td>
-     <td><span class="ltr-num">{{ number_format($p->paye,2,',',' ') }}</span></td>
+     <td><span class="ltr-num money-neutral">{{ number_format($p->montant,2,',',' ') }}</span></td>
+     <td><span class="ltr-num money-green">{{ number_format($p->paye,2,',',' ') }}</span></td>
      <td><span class="ltr-num money-red">{{ number_format($p->restant,2,',',' ') }}</span></td>
-     <td><span class="badge {{ $p->statut==='Partiel'?'badge-amber':'badge-red' }}">{{ __($p->statut) }}</span></td>
+     <td><span class="badge {{ $stBadge }}">{{ __($st) }}</span></td>
      <td>
       @if($p->restant>0)
-      <details @if($unpaidPayments->count()===1) open @endif>
-       <summary class="btn btn-sm btn-gold">{{ __('Encaisser') }}</summary>
-       <form method="POST" action="{{ route('payments.encaisser',$p) }}" style="padding:8px;min-width:220px">@csrf
-        <div class="form-group"><label>{{ __('Date') }} <span class="req">*</span></label><input class="form-input" style="width:100%" type="date" name="date" value="{{ date('Y-m-d') }}" required></div>
-        <div class="form-group"><label>{{ __('Montant (DH)') }} <span class="req">*</span></label><input class="form-input" style="width:100%" type="number" step="0.01" name="montant" value="{{ $p->restant }}" required><div class="muted">{{ __('Paiement partiel autorisé.') }}</div></div>
-        <div class="form-group"><label>{{ __('Mode de paiement') }}</label><select class="form-select" style="width:100%" name="mode">@foreach(['Espèces','Virement','Chèque','Carte'] as $m)<option value="{{ $m }}">{{ __($m) }}</option>@endforeach</select></div>
-        <div class="form-group"><label>{{ __('Référence') }}</label><input class="form-input" style="width:100%" name="reference"></div>
-        <button class="btn btn-gold" type="submit">{{ __('Valider') }}</button>
-       </form>
-      </details>
+      <button type="button" class="btn btn-sm btn-gold pay-toggle" data-target="pay-form-{{ $p->id }}" aria-expanded="false">{{ __('Encaisser') }}</button>
       @endif
      </td>
     </tr>
+    @if($p->restant>0)
+    <tr id="pay-form-{{ $p->id }}" class="pay-form-row" hidden>
+     <td colspan="7">
+      <form method="POST" action="{{ route('payments.encaisser',$p) }}" class="pay-form-inline">@csrf
+        <div class="form-group"><label>{{ __('Date') }} <span class="req">*</span></label><input class="form-input" type="date" name="date" value="{{ date('Y-m-d') }}" required></div>
+        <div class="form-group"><label>{{ __('Montant (DH)') }} <span class="req">*</span></label><input class="form-input" type="number" step="0.01" name="montant" value="{{ $p->restant }}" required></div>
+        <div class="form-group"><label>{{ __('Mode de paiement') }}</label><select class="form-select" name="mode">@foreach(['Espèces','Virement','Chèque','Carte'] as $m)<option value="{{ $m }}">{{ __($m) }}</option>@endforeach</select></div>
+        <div class="form-group"><label>{{ __('Référence') }}</label><input class="form-input" name="reference"></div>
+        <div class="form-group pay-submit"><button class="btn btn-gold" type="submit">{{ __('Valider') }}</button></div>
+        <div class="muted pay-hint">{{ __('Paiement partiel autorisé.') }}</div>
+      </form>
+     </td>
+    </tr>
+    @endif
    @endforeach
    </tbody>
   </table>
   </div>
+  <script>
+  (function(){
+    const box = document.getElementById('paiement');
+    if (!box) return;
+    box.addEventListener('click', function(e){
+      const btn = e.target.closest('.pay-toggle');
+      if (!btn) return;
+      const row = document.getElementById(btn.getAttribute('data-target'));
+      if (!row) return;
+      const open = row.hasAttribute('hidden');
+      box.querySelectorAll('.pay-form-row').forEach(r => r.setAttribute('hidden',''));
+      box.querySelectorAll('.pay-toggle').forEach(b => b.setAttribute('aria-expanded','false'));
+      if (open) {
+        row.removeAttribute('hidden');
+        btn.setAttribute('aria-expanded','true');
+      }
+    });
+  })();
+  </script>
  @endif
 </div>
 
