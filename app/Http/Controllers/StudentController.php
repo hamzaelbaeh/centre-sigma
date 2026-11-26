@@ -499,6 +499,68 @@ class StudentController extends Controller
         return back()->with('success', __('التلميذ تسجّل كمنسحب (ما مهتمش).'));
     }
 
+    /**
+     * Add a parent to a student from the edit page.
+     * Same phone as an existing parent → link that parent, do not create a duplicate.
+     */
+    public function attachParent(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'nullable|string|max:255',
+            'telephone' => 'required|string|max:30',
+            'lien' => 'nullable|in:'.implode(',', ParentGuardian::LIENS),
+        ]);
+        $existing = Matricule::findParentByPhone($data['telephone']);
+        if ($existing) {
+            $student->parents()->syncWithoutDetaching([$existing->id]);
+            Matricule::refresh($student->fresh());
+            session()->flash('success', __('Un parent avec ce téléphone existait déjà : il a été lié à l\'élève.'));
+            return response()->json(['ok' => true, 'linked_existing' => true, 'parent_id' => $existing->id]);
+        }
+        $parent = ParentGuardian::create($data);
+        $student->parents()->syncWithoutDetaching([$parent->id]);
+        Matricule::refresh($student->fresh());
+        session()->flash('success', __('Parent ajouté.'));
+        return response()->json(['ok' => true, 'linked_existing' => false, 'parent_id' => $parent->id]);
+    }
+
+    /**
+     * Update a linked parent's info. Changes apply to all of that parent's children.
+     */
+    public function updateParent(Request $request, Student $student, ParentGuardian $parent)
+    {
+        abort_unless($student->parents()->where('parents.id', $parent->id)->exists(), 404);
+        $data = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'nullable|string|max:255',
+            'telephone' => ['nullable', 'string', 'max:30', function ($attr, $value, $fail) use ($parent) {
+                if (filled($value) && Matricule::findParentByPhone($value, $parent->id)) {
+                    $fail(__('Ce numéro de téléphone existe déjà pour un autre parent.'));
+                }
+            }],
+            'lien' => 'nullable|in:'.implode(',', ParentGuardian::LIENS),
+        ]);
+        $parent->update($data);
+        session()->flash('success', __('Parent mis à jour. Cette modification s\'applique à tous ses enfants.'));
+        return response()->json(['ok' => true]);
+    }
+
+    /** Replace the student's link with another existing parent (the old parent is not deleted). */
+    public function replaceParent(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'current_parent_id' => 'required|integer|exists:parents,id',
+            'parent_id' => 'required|integer|exists:parents,id|different:current_parent_id',
+        ]);
+        abort_unless($student->parents()->where('parents.id', $data['current_parent_id'])->exists(), 404);
+        $student->parents()->detach($data['current_parent_id']);
+        $student->parents()->syncWithoutDetaching([$data['parent_id']]);
+        Matricule::refresh($student->fresh());
+        session()->flash('success', __('Le parent a été remplacé.'));
+        return response()->json(['ok' => true]);
+    }
+
     private function requestedClassIds(Request $request, array $data = []): array
     {
         if ($request->boolean('class_ids_sync') || $request->exists('class_ids')) {

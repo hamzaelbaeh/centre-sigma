@@ -146,7 +146,7 @@
  @endif
 </div>
 
-<form class="card" method="POST" action="{{ route('students.update', $student) }}" enctype="multipart/form-data">@csrf @method('PUT')
+<form id="student-edit-form" class="card" method="POST" action="{{ route('students.update', $student) }}" enctype="multipart/form-data">@csrf @method('PUT')
 
 <div class="form-row">
  <div class="form-group"><label>{{ __('Nom') }} <span class="req">*</span></label><input class="form-input" style="width:100%" name="nom" value="{{ old('nom', $student->nom ?? '') }}" required></div>
@@ -198,18 +198,76 @@
  <div class="form-group"><label>{{ __('Code Massar') }}</label><input class="form-input" style="width:100%" name="code_massar" value="{{ old('code_massar', $student->code_massar ?? '') }}"></div>
 </div>
 <div class="form-group"><label>{{ __('Photo') }}</label><input class="form-input" style="width:100%" type="file" name="photo" accept="image/*"></div>
-<div class="form-group">
+<style>#student-parent-section [hidden]{display:none!important}</style>
+<div class="form-group" id="student-parent-section">
   <label>{{ __('Parent / Tuteur') }}</label>
   @forelse($student->parents as $p)
     <input type="hidden" name="parents[]" value="{{ $p->id }}">
-    <div style="padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;margin-bottom:6px">
-      <strong>{{ $p->full_name }}</strong>
-      @if($p->telephone)
-        <span class="muted" dir="ltr" style="margin-inline-start:8px">{{ $p->telephone }}</span>
-      @endif
+    <div class="parent-row" data-parent-id="{{ $p->id }}" data-nom="{{ $p->nom }}" data-prenom="{{ $p->prenom }}" data-telephone="{{ $p->telephone }}" data-lien="{{ $p->lien }}">
+      <div class="parent-row-display" style="padding:8px 10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="flex:1">
+          <strong>{{ $p->full_name }}</strong>
+          @if($p->telephone)
+            <span class="muted" dir="ltr" style="margin-inline-start:8px">{{ $p->telephone }}</span>
+          @endif
+          @if($p->lien)
+            <span class="muted" style="margin-inline-start:8px">({{ $p->lien }})</span>
+          @endif
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost parent-btn-edit">{{ __('Modifier (parent)') }}</button>
+        <button type="button" class="btn btn-sm btn-ghost parent-btn-swap">{{ __('Remplacer le parent') }}</button>
+      </div>
+      <div class="parent-edit-panel" hidden style="margin:0 0 10px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff">
+        <p class="muted" style="margin:0 0 10px;font-size:12px">{{ __('Ce parent peut être lié à plusieurs élèves : la modification de son nom ou de son téléphone s\'applique à tous ses enfants.') }}</p>
+        <div class="grid grid-2">
+          <div class="form-group"><label>{{ __('Nom') }}</label><input class="form-input pe-nom" style="width:100%" autocomplete="off"></div>
+          <div class="form-group"><label>{{ __('Prénom') }}</label><input class="form-input pe-prenom" style="width:100%" autocomplete="off"></div>
+        </div>
+        <div class="form-group"><label>{{ __('Téléphone') }}</label><input class="form-input pe-tel" style="width:100%" dir="ltr" autocomplete="off"></div>
+        <div class="form-group"><label>{{ __('Lien de parenté') }}</label>
+          <select class="form-input pe-lien" style="width:100%">
+            <option value="">—</option>
+            @foreach(\App\Models\ParentGuardian::LIENS as $lien)
+              <option value="{{ $lien }}">{{ $lien }}</option>
+            @endforeach
+          </select>
+        </div>
+        <p class="parent-err" hidden style="color:#b91c1c;font-size:13px;margin:0 0 8px"></p>
+        <button type="button" class="btn btn-sm btn-gold parent-save-edit">{{ __('Enregistrer le parent') }}</button>
+        <button type="button" class="btn btn-sm btn-ghost parent-cancel">{{ __('Annuler') }}</button>
+      </div>
+      <div class="parent-swap-panel" hidden style="margin:0 0 10px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;position:relative">
+        <div class="form-group" style="margin-bottom:8px">
+          <label>{{ __('Remplacer le parent') }}</label>
+          <input class="form-input parent-swap-q" style="width:100%" placeholder="{{ __('Nom, téléphone ou numéro') }}" autocomplete="off">
+        </div>
+        <div class="parent-swap-res" style="display:none;border:1px solid #e2e8f0;border-radius:8px;max-height:220px;overflow:auto;background:#fff;margin-bottom:8px"></div>
+        <p class="parent-swap-pick muted" hidden style="margin:0 0 8px;font-size:13px"></p>
+        <p class="parent-err" hidden style="color:#b91c1c;font-size:13px;margin:0 0 8px"></p>
+        <button type="button" class="btn btn-sm btn-gold parent-confirm-swap" hidden>{{ __('Confirmer le remplacement') }}</button>
+        <button type="button" class="btn btn-sm btn-ghost parent-cancel">{{ __('Annuler') }}</button>
+      </div>
     </div>
   @empty
-    <div class="muted">{{ __('Aucun parent') }}</div>
+    <div class="muted" style="margin-bottom:8px">{{ __('Aucun parent') }}</div>
+    <button type="button" class="btn btn-sm btn-gold" id="parent-btn-add">{{ __('+ Parent') }}</button>
+    <div id="parent-add-panel" hidden style="margin-top:10px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff">
+      <div class="grid grid-2">
+        <div class="form-group"><label>{{ __('Nom') }}</label><input class="form-input" id="pa-nom" style="width:100%" autocomplete="off"></div>
+        <div class="form-group"><label>{{ __('Téléphone') }}</label><input class="form-input" id="pa-tel" style="width:100%" dir="ltr" autocomplete="off"></div>
+      </div>
+      <div class="form-group"><label>{{ __('Lien de parenté') }}</label>
+        <select class="form-input" id="pa-lien" style="width:100%">
+          <option value="">—</option>
+          @foreach(\App\Models\ParentGuardian::LIENS as $lien)
+            <option value="{{ $lien }}">{{ $lien }}</option>
+          @endforeach
+        </select>
+      </div>
+      <p class="parent-err" hidden style="color:#b91c1c;font-size:13px;margin:0 0 8px"></p>
+      <button type="button" class="btn btn-sm btn-gold" id="parent-save-add">{{ __('Enregistrer le parent') }}</button>
+      <button type="button" class="btn btn-sm btn-ghost parent-cancel-add">{{ __('Annuler') }}</button>
+    </div>
   @endforelse
 </div>
 
@@ -344,6 +402,195 @@
     if (e.target.classList.contains('subject-prix')) recalc();
   });
   recalc();
+})();
+</script>
+
+
+<script>
+(function(){
+  const section = document.getElementById('student-parent-section');
+  if (!section) return;
+  const token = document.querySelector('#student-edit-form input[name="_token"]')
+    || document.querySelector('input[name="_token"]');
+  const csrf = token ? token.value : '';
+  const urls = {
+    store: @json(route('students.parents.store', $student)),
+    updateBase: @json(url('/students/'.$student->id.'/parents')),
+    replace: @json(route('students.parents.replace', $student)),
+    search: @json(route('parents.search')),
+  };
+  const linkedIds = new Set([@foreach($student->parents as $p){{ (int) $p->id }},@endforeach]);
+
+  function showErr(panel, msg){
+    const el = panel && panel.querySelector('.parent-err');
+    if (!el) { alert(msg); return; }
+    el.hidden = !msg;
+    el.textContent = msg || '';
+  }
+  function payloadErrors(data){
+    if (!data) return '{{ __("Une erreur est survenue.") }}';
+    if (data.message && !data.errors) return data.message;
+    if (data.errors) {
+      return Object.values(data.errors).flat().join(' ');
+    }
+    return '{{ __("Une erreur est survenue.") }}';
+  }
+  async function postJson(url, body, method){
+    const res = await fetch(url, {
+      method: method || 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': csrf,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(payloadErrors(data));
+    return data;
+  }
+  function closePanels(row){
+    const root = row || section;
+    root.querySelectorAll('.parent-edit-panel, .parent-swap-panel, #parent-add-panel').forEach(p => p.hidden = true);
+    const addBtn = document.getElementById('parent-btn-add');
+    if (addBtn) addBtn.hidden = false;
+  }
+
+  const addBtn = document.getElementById('parent-btn-add');
+  const addPanel = document.getElementById('parent-add-panel');
+  if (addBtn && addPanel) {
+    addBtn.addEventListener('click', function(){
+      addPanel.hidden = false;
+      addBtn.hidden = true;
+      showErr(addPanel, '');
+      const nom = document.getElementById('pa-nom');
+      if (nom) nom.focus();
+    });
+    addPanel.querySelector('.parent-cancel-add').addEventListener('click', function(){
+      addPanel.hidden = true;
+      addBtn.hidden = false;
+    });
+    document.getElementById('parent-save-add').addEventListener('click', async function(){
+      showErr(addPanel, '');
+      const nom = (document.getElementById('pa-nom').value || '').trim();
+      const telephone = (document.getElementById('pa-tel').value || '').trim();
+      const lien = document.getElementById('pa-lien').value || '';
+      if (!nom || !telephone) { showErr(addPanel, '{{ __("Nom") }} / {{ __("Téléphone") }}'); return; }
+      this.disabled = true;
+      try {
+        await postJson(urls.store, {nom, telephone, lien});
+        window.location.reload();
+      } catch (err) {
+        showErr(addPanel, err.message);
+        this.disabled = false;
+      }
+    });
+  }
+
+  section.addEventListener('click', function(e){
+    const row = e.target.closest('.parent-row');
+    if (e.target.closest('.parent-cancel')) {
+      if (row) closePanels(row);
+      return;
+    }
+    if (e.target.closest('.parent-btn-edit') && row) {
+      closePanels(row);
+      const panel = row.querySelector('.parent-edit-panel');
+      panel.querySelector('.pe-nom').value = row.dataset.nom || '';
+      panel.querySelector('.pe-prenom').value = row.dataset.prenom || '';
+      panel.querySelector('.pe-tel').value = row.dataset.telephone || '';
+      panel.querySelector('.pe-lien').value = row.dataset.lien || '';
+      showErr(panel, '');
+      panel.hidden = false;
+      panel.querySelector('.pe-nom').focus();
+      return;
+    }
+    if (e.target.closest('.parent-btn-swap') && row) {
+      closePanels(row);
+      const panel = row.querySelector('.parent-swap-panel');
+      panel.querySelector('.parent-swap-q').value = '';
+      panel.querySelector('.parent-swap-res').style.display = 'none';
+      panel.querySelector('.parent-swap-res').innerHTML = '';
+      panel.querySelector('.parent-swap-pick').hidden = true;
+      panel.querySelector('.parent-confirm-swap').hidden = true;
+      panel.querySelector('.parent-confirm-swap').dataset.parentId = '';
+      showErr(panel, '');
+      panel.hidden = false;
+      panel.querySelector('.parent-swap-q').focus();
+      return;
+    }
+    const pick = e.target.closest('.parent-swap-item');
+    if (pick && row) {
+      const panel = row.querySelector('.parent-swap-panel');
+      const btn = panel.querySelector('.parent-confirm-swap');
+      const label = panel.querySelector('.parent-swap-pick');
+      btn.dataset.parentId = pick.dataset.id;
+      label.hidden = false;
+      label.textContent = pick.dataset.label || '';
+      btn.hidden = false;
+      panel.querySelector('.parent-swap-res').style.display = 'none';
+      return;
+    }
+    if (e.target.closest('.parent-save-edit') && row) {
+      const panel = row.querySelector('.parent-edit-panel');
+      const btn = e.target.closest('.parent-save-edit');
+      const nom = (panel.querySelector('.pe-nom').value || '').trim();
+      const prenom = (panel.querySelector('.pe-prenom').value || '').trim();
+      const telephone = (panel.querySelector('.pe-tel').value || '').trim();
+      const lien = panel.querySelector('.pe-lien').value || '';
+      showErr(panel, '');
+      if (!nom) { showErr(panel, '{{ __("Nom") }}'); return; }
+      btn.disabled = true;
+      postJson(urls.updateBase + '/' + row.dataset.parentId, {nom, prenom, telephone, lien}, 'PUT')
+        .then(() => window.location.reload())
+        .catch(err => { showErr(panel, err.message); btn.disabled = false; });
+      return;
+    }
+    if (e.target.closest('.parent-confirm-swap') && row) {
+      const panel = row.querySelector('.parent-swap-panel');
+      const btn = e.target.closest('.parent-confirm-swap');
+      const parentId = parseInt(btn.dataset.parentId || '0', 10);
+      showErr(panel, '');
+      if (!parentId) return;
+      btn.disabled = true;
+      postJson(urls.replace, {current_parent_id: parseInt(row.dataset.parentId, 10), parent_id: parentId})
+        .then(() => window.location.reload())
+        .catch(err => { showErr(panel, err.message); btn.disabled = false; });
+    }
+  });
+
+  let timer = null;
+  section.addEventListener('input', function(e){
+    const inp = e.target.closest('.parent-swap-q');
+    if (!inp) return;
+    const panel = inp.closest('.parent-swap-panel');
+    const res = panel.querySelector('.parent-swap-res');
+    const q = inp.value.trim();
+    clearTimeout(timer);
+    if (q.length < 2) { res.style.display = 'none'; res.innerHTML = ''; return; }
+    timer = setTimeout(function(){
+      fetch(urls.search + '?q=' + encodeURIComponent(q), {headers:{'Accept':'application/json'}, credentials:'same-origin'})
+        .then(r => r.json())
+        .then(list => {
+          const currentId = parseInt(inp.closest('.parent-row').dataset.parentId, 10);
+          const items = (list || []).filter(p => p.id !== currentId && !linkedIds.has(p.id));
+          if (!items.length) {
+            res.innerHTML = '<div class="muted" style="padding:8px 10px">{{ __("Aucun résultat") }}</div>';
+          } else {
+            res.innerHTML = items.map(p => {
+              const label = (p.display_id ? p.display_id + ' · ' : '') + p.nom + (p.telephone ? ' · ' + p.telephone : '');
+              const kids = p.children ? ' (' + p.children + ')' : '';
+              return '<button type="button" class="btn btn-ghost parent-swap-item" data-id="'+p.id+'" data-label="'+label.replace(/"/g,'&quot;')+'" style="display:block;width:100%;text-align:start;padding:8px 10px;border:0;border-bottom:1px solid #f1f5f9">'+label+kids+'</button>';
+            }).join('');
+          }
+          res.style.display = 'block';
+        })
+        .catch(() => { res.style.display = 'none'; });
+    }, 200);
+  });
 })();
 </script>
 

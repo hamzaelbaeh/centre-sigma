@@ -617,5 +617,19 @@
   "À payer ce mois (périodes)": "واجب هذا الشهر بالفترات",
   "Crédit pour le mois suivant": "رصيد للشهر الموالي",
   "À l'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.": "ملي كيتسجل التلميذ كنأخدو الثمن الشهري الكامل ديال المواد. فاتورة الشهر كتحسب بالفترات (1–5، 6–10، 11–15، 16–20، 21–25، 26–آخر الشهر)، والفرق كيبقى رصيد للشهر الجاي.",
-  "Reste : :amount": "باقي :amount"
+  "Reste : :amount": "باقي :amount",
+  "Modifier (parent)": "تعديل",
+  "Remplacer le parent": "تبديل",
+  "+ Parent": "+ ولي أمر",
+  "Lien de parenté": "الصفة",
+  "Nom, téléphone ou numéro": "الاسم أو الهاتف أو الرقم",
+  "Ce parent peut être lié à plusieurs élèves : la modification de son nom ou de son téléphone s'applique à tous ses enfants.": "هاد الولي يمكن يكون مربوط بأكثر من تلميذ: تبديل السمية أو التيليفون كيطبّق على جميع أبنائه.",
+  "Un parent avec ce téléphone existait déjà : il a été lié à l'élève.": "كاين ولي أمر بنفس الهاتف: تم ربطو بالتلميذ.",
+  "Parent ajouté.": "تمات إضافة ولي الأمر.",
+  "Parent mis à jour. Cette modification s'applique à tous ses enfants.": "تمات تعديل ولي الأمر. هاد التغيير كيطبّق على جميع أبنائه.",
+  "Le parent a été remplacé.": "تم تبديل ولي الأمر.",
+  "Aucun résultat": "ما كاين حتى نتيجة",
+  "Confirmer le remplacement": "تأكيد التبديل",
+  "Enregistrer le parent": "حفظ",
+  "Une erreur est survenue.": "وقع خطأ."
 }

@@ -52,6 +52,9 @@ Route::middleware('auth')->group(function () {
     Route::get('students/{student}/receipt/download', [ReceiptController::class, 'download'])->name('students.receipt.download');
     Route::resource('students', StudentController::class);
     Route::post('students/{student}/sessions', [StudentController::class, 'adjustSessions'])->name('students.sessions.adjust');
+    Route::post('students/{student}/parents', [StudentController::class, 'attachParent'])->name('students.parents.store');
+    Route::put('students/{student}/parents/{parent}', [StudentController::class, 'updateParent'])->name('students.parents.update');
+    Route::post('students/{student}/parents/replace', [StudentController::class, 'replaceParent'])->name('students.parents.replace');
     Route::post('students/{student}/withdraw', [StudentController::class, 'withdraw'])->name('students.withdraw');
     Route::post('students/{student}/statut', [StudentController::class, 'updateStatut'])->name('students.statut');
     Route::post('students/{student}/payments/cancel', [StudentController::class, 'cancelPayments'])->name('students.payments.cancel');
