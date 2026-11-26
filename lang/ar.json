@@ -612,5 +612,10 @@
   "Crédit disponible": "الرصيد المتبقي",
   "Il sera déduit des prochaines factures.": "غادي يتخصم من الفواتير الجاية.",
   "Acompte": "دفعة",
-  "Prix mensuel complet": "الثمن الشهري الكامل"
+  "Prix mensuel complet": "الثمن الشهري الكامل",
+  "Montant mensuel": "المبلغ الشهري",
+  "À payer ce mois (périodes)": "واجب هذا الشهر بالفترات",
+  "Crédit pour le mois suivant": "رصيد للشهر الموالي",
+  "À l'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.": "ملي كيتسجل التلميذ كنأخدو الثمن الشهري الكامل ديال المواد. فاتورة الشهر كتحسب بالفترات (1–5، 6–10، 11–15، 16–20، 21–25، 26–آخر الشهر)، والفرق كيبقى رصيد للشهر الجاي.",
+  "Reste : :amount": "باقي :amount"
 }

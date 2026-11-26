@@ -612,5 +612,10 @@
   "Crédit disponible": "Crédit disponible",
   "Il sera déduit des prochaines factures.": "Il sera déduit des prochaines factures.",
   "Acompte": "Acompte",
-  "Prix mensuel complet": "Prix mensuel complet"
+  "Prix mensuel complet": "Prix mensuel complet",
+  "Montant mensuel": "Montant mensuel",
+  "À payer ce mois (périodes)": "À payer ce mois (périodes)",
+  "Crédit pour le mois suivant": "Crédit pour le mois suivant",
+  "À l'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.": "À l'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.",
+  "Reste : :amount": "Reste : :amount"
 }

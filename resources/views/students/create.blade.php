@@ -121,8 +121,12 @@
 #initial-payment-section .pay-help { color:#64748b;font-size:13px;margin-bottom:12px;line-height:1.55; }
 #initial-payment-section .pay-due { padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:14px; }
 #initial-payment-section .pay-due .lbl { color:#64748b;font-size:13px; }
-#initial-payment-section .pay-due .big { font-size:28px;font-weight:800;color:#b91c1c;direction:ltr;unicode-bidi:isolate;margin:2px 0 6px; }
-#initial-payment-section .pay-due .full { color:#334155;font-size:13px; }
+#initial-payment-section .pay-due .big { font-size:28px;font-weight:800;color:#0f172a;direction:ltr;unicode-bidi:isolate;margin:2px 0 8px; }
+#initial-payment-section .pay-split { display:flex;gap:12px;flex-wrap:wrap;margin-top:4px; }
+#initial-payment-section .pay-split > div { flex:1; min-width:140px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; }
+#initial-payment-section .pay-due .num { font-size:18px;font-weight:800;direction:ltr;unicode-bidi:isolate;margin-top:2px; }
+#initial-payment-section .pay-due .num.due { color:#b91c1c; }
+#initial-payment-section .pay-due .num.credit { color:#166534; }
 #initial-payment-section .pay-due .lines { color:#475569;font-size:13px;margin-top:8px; }
 #initial-payment-section .pay-choices { display:flex;gap:8px;flex-wrap:wrap; }
 #initial-payment-section .pay-choice {
@@ -136,31 +140,46 @@
 #initial-payment-section .pay-note { display:none; color:#166534; background:#ecfdf5; border:1px solid #86efac; padding:8px 10px; border-radius:8px; margin:0 0 10px; font-size:13px; }
 #initial-payment-section.is-cash .pay-note { display:block; }
 #initial-payment-section .pay-warn { color:#b45309; background:#fffbeb; border:1px solid #fde68a; padding:8px 10px; border-radius:8px; margin:0 0 10px; font-size:13px; display:none; }
+#initial-payment-section .pay-remain { display:none; margin-top:6px; color:#b45309; font-weight:700; font-size:13px; }
+#initial-payment-section .pay-status-badge { display:inline-block; margin-top:8px; padding:4px 10px; border-radius:999px; font-weight:800; font-size:13px; background:#f1f5f9; color:#334155; }
+#initial-payment-section .pay-status-badge.is-full { background:#dcfce7; color:#166534; }
+#initial-payment-section .pay-status-badge.is-part { background:#ffedd5; color:#9a3412; }
+#initial-payment-section .pay-status-badge.is-none { background:#f1f5f9; color:#64748b; }
 </style>
 <div id="initial-payment-section">
   <div class="sec-title">{{ __('Paiement à l\'inscription') }}</div>
-  <div class="pay-help">{{ __('Le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Chaque période = prix mensuel ÷ 6. L\'élève paie à partir de la période de son inscription (ou du début du groupe). L\'argent versé est toujours enregistré, même sans facture ; il sera déduit des factures.') }}</div>
+  <div class="pay-help">{{ __('À l\'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.') }}</div>
   <div class="pay-warn" id="pay-inactive">{{ __('Aucune facture pour l\'instant (pas de groupe, ou le groupe n\'a pas commencé). Le paiement sera tout de même enregistré comme crédit.') }}</div>
   <div class="pay-due" id="pay-due-box">
-    <div class="lbl">{{ __('À payer ce mois') }}</div>
-    <div class="big" id="pay-due-big">—</div>
-    <div class="full">{{ __('Mois complet') }} / {{ __('Mois suivants') }} : <strong id="pay-full">—</strong></div>
+    <div class="lbl">{{ __('Montant mensuel') }}</div>
+    <div class="big" id="pay-full-big">—</div>
+    <div class="pay-split">
+      <div>
+        <div class="lbl">{{ __('À payer ce mois (périodes)') }}</div>
+        <div class="num due" id="pay-due-big">—</div>
+      </div>
+      <div>
+        <div class="lbl">{{ __('Crédit pour le mois suivant') }}</div>
+        <div class="num credit" id="pay-credit-big">—</div>
+      </div>
+    </div>
     <div class="lines" id="pay-lines">{{ __('Cochez des matières pour voir le calcul.') }}</div>
   </div>
-  <input type="hidden" name="payment_statut" id="payment_statut" value="{{ old('payment_statut', 'Non payé') }}">
+  <input type="hidden" name="payment_statut" id="payment_statut" value="{{ old('payment_statut', 'Soldé') }}">
   <input type="hidden" id="payment_due_value" value="0">
   <input type="hidden" id="payment_full_value" value="0">
   <div class="pay-choices" role="group" aria-label="{{ __('Statut du paiement') }}">
-    <button type="button" class="pay-choice" data-val="Non payé" id="ch-none">{{ __('Non payé') }}</button>
     <button type="button" class="pay-choice" data-val="Soldé" id="ch-full">{{ __('Paiement complet') }}</button>
+    <button type="button" class="pay-choice" data-val="Non payé" id="ch-none">{{ __('Non payé') }}</button>
     <button type="button" class="pay-choice" data-val="Partiel" id="ch-part">{{ __('Partiel') }}</button>
   </div>
   <div class="pay-note">{{ __('Ce montant sera enregistré comme paiement (crédit) et appliqué aux factures.') }}</div>
   <div class="pay-extra" id="pay-extra">
     <div class="form-row">
       <div class="form-group">
-        <label>{{ __('Montant payé (DH)') }} <span class="req">*</span></label>
-        <input class="form-input" style="width:100%" type="number" step="0.01" min="0.01" name="payment_paye" id="payment_paye" value="{{ old('payment_paye') }}">
+        <label>{{ __('Montant payé (DH)') }} <span class="req" id="paye-req">*</span></label>
+        <input class="form-input" style="width:100%" type="number" step="0.01" min="0" name="payment_paye" id="payment_paye" value="{{ old('payment_paye') }}">
+        <div class="pay-remain" id="pay-remain"></div>
       </div>
       <div class="form-group">
         <label>{{ __('Mode de paiement') }}</label>
@@ -190,61 +209,96 @@
   const dateInp = document.querySelector('input[name=date_inscription]');
   const choices = box ? [...box.querySelectorAll('.pay-choice')] : [];
   const fmt = n => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:false}) + ' DH';
-  const L = {full:@json(__('Mois complet')), due:@json(__('À payer ce mois')), next:@json(__('Mois suivants')), pick:@json(__('Cochez des matières pour voir le calcul.')), periods:@json(__('périodes'))};
+  const L = {
+    pick:@json(__('Cochez des matières pour voir le calcul.')),
+    periods:@json(__('périodes')),
+    remain:@json(__('Reste : :amount')),
+    unpaid:@json(__('Non payé')),
+    full:@json(__('Paiement complet')),
+    part:@json(__('Partiel')),
+  };
+  let lastAutoFull = '';
 
-  function preferredAmount(){
-    const due = parseFloat(dueVal.value || '0') || 0;
-    const full = parseFloat(fullVal.value || '0') || 0;
-    return due > 0 ? due : full;
+  function fullAmount(){
+    return parseFloat(fullVal.value || '0') || 0;
+  }
+  function typedAmount(){
+    if (!paye || paye.value === '') return 0;
+    return parseFloat(paye.value) || 0;
+  }
+  function updateRemain(){
+    const el = document.getElementById('pay-remain');
+    if (!el) return;
+    if (!statut || statut.value !== 'Partiel'){
+      el.style.display = 'none';
+      el.textContent = '';
+      return;
+    }
+    const full = fullAmount();
+    const paid = typedAmount();
+    const left = Math.max(0, Math.round((full - paid) * 100) / 100);
+    el.textContent = L.remain.replace(':amount', fmt(left));
+    el.style.display = 'block';
+  }
+  function syncPayeField(force){
+    if (!paye || !statut) return;
+    paye.readOnly = false;
+    const amt = fullAmount();
+    if (statut.value === 'Non payé'){
+      paye.value = '';
+      paye.required = false;
+      paye.min = '0';
+    } else {
+      paye.required = true;
+      paye.min = '0.01';
+      if (force || paye.value === '' || paye.value === lastAutoFull){
+        paye.value = amt ? amt.toFixed(2) : '';
+        lastAutoFull = paye.value;
+      }
+    }
+    if (box) box.classList.toggle('is-cash', statut.value !== 'Non payé');
+    updateRemain();
   }
   function setChoice(val, fill){
     if (!statut) return;
     statut.value = val;
     choices.forEach(b => b.setAttribute('data-on', b.dataset.val === val ? '1' : '0'));
-    if (box) box.classList.toggle('is-cash', val !== 'Non payé');
-    if (!paye) return;
-    if (val === 'Non payé'){
-      paye.value = '';
-      paye.required = false;
-      paye.readOnly = false;
-    } else if (val === 'Soldé'){
-      const amt = preferredAmount();
-      if (fill !== false) paye.value = amt ? amt.toFixed(2) : '';
-      paye.required = true;
-      paye.readOnly = amt > 0;
-    } else {
-      paye.required = true;
-      paye.readOnly = false;
-    }
+    syncPayeField(fill !== false);
   }
   function applyPreview(d, any){
     const dueEl = document.getElementById('pay-due-big');
-    const fullEl = document.getElementById('pay-full');
+    const fullEl = document.getElementById('pay-full-big');
+    const creditEl = document.getElementById('pay-credit-big');
     const linesEl = document.getElementById('pay-lines');
     if (!any){
       dueEl.textContent = '—';
       fullEl.textContent = '—';
+      creditEl.textContent = '—';
       linesEl.textContent = L.pick;
       dueVal.value = '0';
       fullVal.value = '0';
       if (inactive) inactive.style.display = 'none';
-      if (statut.value === 'Soldé') setChoice('Soldé');
+      syncPayeField(false);
       return;
     }
     const active = !!(d && d.active && Number(d.total) > 0);
+    const due = d ? Number(d.total || 0) : 0;
+    const full = d ? Number(d.full || 0) : 0;
+    const credit = Math.max(0, Math.round((full - due) * 100) / 100);
     let lines = '';
     if (d && d.lines){
       d.lines.forEach(l => {
         lines += '<div>' + l.subject + ': ' + fmt(l.monthly) + ' × ' + l.periods + '/' + l.periods_month + ' ' + L.periods + ' = ' + fmt(l.amount) + '</div>';
       });
     }
-    dueEl.textContent = d ? fmt(d.total || 0) : '—';
-    fullEl.textContent = d ? fmt(d.full || 0) : '—';
+    fullEl.textContent = fmt(full);
+    dueEl.textContent = fmt(due);
+    creditEl.textContent = fmt(credit);
     linesEl.innerHTML = lines || L.pick;
-    dueVal.value = d ? Number(d.total || 0).toFixed(2) : '0';
-    fullVal.value = d ? Number(d.full || 0).toFixed(2) : '0';
+    dueVal.value = due.toFixed(2);
+    fullVal.value = full.toFixed(2);
     if (inactive) inactive.style.display = active ? 'none' : 'block';
-    if (statut.value === 'Soldé') setChoice('Soldé');
+    syncPayeField(false);
   }
   let timer;
   function load(){
@@ -271,7 +325,8 @@
   if (sec){ sec.addEventListener('change', q); sec.addEventListener('input', q); }
   if (cls) cls.addEventListener('change', q);
   if (dateInp) dateInp.addEventListener('change', q);
-  setChoice(statut && statut.value ? statut.value : 'Non payé', false);
+  if (paye) paye.addEventListener('input', updateRemain);
+  setChoice(statut && statut.value ? statut.value : 'Soldé', false);
   q();
 })();
 </script>

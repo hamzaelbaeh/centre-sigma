@@ -461,12 +461,18 @@ class StudentController extends Controller
         $b = PeriodBilling::forStudent($student, $periode);
         if ($paymentStatut === 'Non payé') {
             $cash = 0.0;
-        } elseif ($paymentStatut === 'Soldé') {
-            $cash = $paymentPaye !== null && $paymentPaye !== ''
-                ? (float) $paymentPaye
-                : (float) ($b['active'] ? $b['total'] : $b['full']);
         } else {
-            $cash = (float) $paymentPaye;
+            // Whatever was typed is the cash received. If دفع كامل was left at the prefilled
+            // total and the field is empty, fall back to the full monthly sum (never the period due).
+            $typed = $paymentPaye !== null && $paymentPaye !== '' ? (float) $paymentPaye : null;
+            $full = (float) ($b['full'] ?: $student->monthlyFeeAmount());
+            if ($typed !== null) {
+                $cash = $typed;
+            } elseif ($paymentStatut === 'Soldé') {
+                $cash = $full;
+            } else {
+                $cash = 0.0;
+            }
         }
         if ($cash > 0) {
             PeriodBilling::recordAdvance($student, $cash, $paymentMode ?: 'Espèces', $from->toDateString(), null, $periode);
