@@ -603,5 +603,14 @@
   "Aucun élève correspondant à ces niveaux": "ما كاين حتى تلميذ بهاد المستويات",
   "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "ألغِ التحديد لإزالة التلميذ من هذا القسم فقط؛ يبقى في أقسامه الأخرى.",
   "Lycée / Baccalauréat": "ثانوي / باكالوريا",
-  ":n sélectionné(s)": ":n مختار"
+  ":n sélectionné(s)": ":n مختار",
+  "Paiement à l'inscription": "الدفع عند التسجيل",
+  "Le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Chaque période = prix mensuel ÷ 6. L'élève paie à partir de la période de son inscription (ou du début du groupe). L'argent versé est toujours enregistré, même sans facture ; il sera déduit des factures.": "الشهر مقسم لـ 6 فترات (1–5، 6–10، 11–15، 16–20، 21–25، 26–آخر الشهر). كل فترة = الثمن الشهري ÷ 6. التلميذ كيخلص من فترة التسجيل (أو بداية القسم). الفلوس اللي تعطات كيتسجلو ديما، حتى بلا فاتورة، وكيتخصمو من الفواتير.",
+  "Aucune facture pour l'instant (pas de groupe, ou le groupe n'a pas commencé). Le paiement sera tout de même enregistré comme crédit.": "ما كاينش فاتورة دابا (ما كاينش قسم، ولا القسم مازال ما بدا). الفلوس غادي يتسجلو كرصيد.",
+  "Paiement complet": "دفع كامل",
+  "Ce montant sera enregistré comme paiement (crédit) et appliqué aux factures.": "هاد المبلغ غادي يتسجل كدفعة (رصيد) ويتخصم من الفواتير.",
+  "Crédit disponible": "الرصيد المتبقي",
+  "Il sera déduit des prochaines factures.": "غادي يتخصم من الفواتير الجاية.",
+  "Acompte": "دفعة",
+  "Prix mensuel complet": "الثمن الشهري الكامل"
 }

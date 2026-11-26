@@ -4,13 +4,19 @@
 <div class="page-head">
  <div><h1>{{ __('Modifier —') }} {{ $student->full_name }}</h1></div>
  <div class="actions">
-  <a class="btn btn-gold" href="#paiement">دفع / Paiement</a>
+  <a class="btn btn-gold" href="#paiement" id="pay-jump">دفع / Paiement</a>
   <a class="btn btn-ghost" href="{{ route('students.index') }}">{{ __('Retour') }}</a>
  </div>
 </div>
 
 <div id="paiement" class="card" style="margin-bottom:14px">
  <h3>دفع / Paiement</h3>
+ @if(($availableCredit ?? 0) > 0)
+  <p style="margin:0 0 10px;padding:8px 10px;background:#ecfdf5;border:1px solid #86efac;border-radius:8px;color:#166534;font-weight:600">
+    {{ __('Crédit disponible') }} : <span class="ltr-num">{{ number_format($availableCredit, 2, ',', ' ') }} DH</span>
+    <span class="muted" style="font-weight:500"> — {{ __('Il sera déduit des prochaines factures.') }}</span>
+  </p>
+ @endif
  @if($unpaidPayments->isEmpty())
   <p class="muted">{{ __('Aucune facture non payée.') }}</p>
  @else
@@ -87,19 +93,54 @@
   (function(){
     const box = document.getElementById('paiement');
     if (!box) return;
+    function openPay(btn){
+      if (!btn) return;
+      const row = document.getElementById(btn.getAttribute('data-target'));
+      if (!row) return;
+      box.querySelectorAll('.pay-form-row').forEach(r => r.setAttribute('hidden',''));
+      box.querySelectorAll('.pay-toggle').forEach(b => b.setAttribute('aria-expanded','false'));
+      row.removeAttribute('hidden');
+      btn.setAttribute('aria-expanded','true');
+      const amt = row.querySelector('input[name="montant"]');
+      if (amt) { amt.focus(); amt.select(); }
+      return row;
+    }
     box.addEventListener('click', function(e){
       const btn = e.target.closest('.pay-toggle');
       if (!btn) return;
       const row = document.getElementById(btn.getAttribute('data-target'));
       if (!row) return;
-      const open = row.hasAttribute('hidden');
-      box.querySelectorAll('.pay-form-row').forEach(r => r.setAttribute('hidden',''));
-      box.querySelectorAll('.pay-toggle').forEach(b => b.setAttribute('aria-expanded','false'));
-      if (open) {
-        row.removeAttribute('hidden');
-        btn.setAttribute('aria-expanded','true');
+      if (row.hasAttribute('hidden')) openPay(btn);
+      else {
+        row.setAttribute('hidden','');
+        btn.setAttribute('aria-expanded','false');
       }
     });
+    const first = box.querySelector('.pay-toggle');
+    if (first) openPay(first);
+    const jump = document.getElementById('pay-jump');
+    if (jump){
+      jump.addEventListener('click', function(e){
+        e.preventDefault();
+        const btn = box.querySelector('.pay-toggle');
+        if (btn) openPay(btn);
+        box.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    }
+  })();
+  </script>
+ @endif
+ @if($unpaidPayments->isEmpty())
+  <script>
+  (function(){
+    const jump = document.getElementById('pay-jump');
+    const box = document.getElementById('paiement');
+    if (jump && box){
+      jump.addEventListener('click', function(e){
+        e.preventDefault();
+        box.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    }
   })();
   </script>
  @endif

@@ -111,6 +111,12 @@
 
 <div class="card" style="margin-top:14px">
  <h3>{{ __('Factures non payées') }}</h3>
+ @if(($availableCredit ?? 0) > 0)
+  <p style="margin:0 0 10px;padding:8px 10px;background:#ecfdf5;border:1px solid #86efac;border-radius:8px;color:#166534;font-weight:600">
+    {{ __('Crédit disponible') }} : <span class="ltr-num">{{ number_format($availableCredit, 2, ',', ' ') }} DH</span>
+    <span class="muted" style="font-weight:500"> — {{ __('Il sera déduit des prochaines factures.') }}</span>
+  </p>
+ @endif
  <p class="muted" style="margin-bottom:10px">{{ __('Annuler une ou plusieurs factures (restant > 0). Les factures annulées n’apparaissent plus comme dues.') }}</p>
  @if($unpaidPayments->isEmpty())
   <p class="muted">{{ __('Aucune facture non payée.') }}</p>

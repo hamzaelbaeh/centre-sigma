@@ -74,8 +74,9 @@ class StudentController extends Controller
             'subject_prix.*' => 'nullable|numeric|min:0',
             'payment_statut' => 'nullable|in:Non payé,Partiel,Soldé',
             'payment_paye' => 'nullable|numeric|min:0',
+            'payment_mode' => 'nullable|in:Espèces,Virement,Chèque,Carte',
         ]);
-        if (($data['payment_statut'] ?? 'Non payé') === 'Partiel') {
+        if (in_array($data['payment_statut'] ?? 'Non payé', ['Partiel', 'Soldé'], true)) {
             $request->validate([
                 'payment_paye' => 'required|numeric|min:0.01',
             ]);
@@ -100,19 +101,12 @@ class StudentController extends Controller
         $subjectPrix = $data['subject_prix'] ?? [];
         $paymentStatut = $data['payment_statut'] ?? 'Non payé';
         $paymentPaye = $data['payment_paye'] ?? null;
+        $paymentMode = $data['payment_mode'] ?? 'Espèces';
         $parentIds = $data['parents'] ?? [];
-        unset($data['parents'], $data['parent_id'], $data['subjects'], $data['subject_prix'], $data['payment_statut'], $data['payment_paye']);
+        unset($data['parents'], $data['parent_id'], $data['subjects'], $data['subject_prix'], $data['payment_statut'], $data['payment_paye'], $data['payment_mode']);
         $data['date_inscription'] = $data['date_inscription'] ?? now()->toDateString();
-        // Period billing: no invoice while the class has not started, so no money can be recorded at registration then.
-        if ($paymentStatut !== 'Non payé') {
-            $cls = !empty($data['class_id']) ? SchoolClass::find($data['class_id']) : null;
-            $periode = \Carbon\Carbon::parse($data['date_inscription'])->format('Y-m');
-            if (!PeriodBilling::billingStart($cls, \Carbon\Carbon::parse($data['date_inscription']), $periode)) {
-                return back()->withInput()->withErrors(['payment_statut' => __('Le groupe n\'a pas encore commencé : aucune facture n\'est créée. Enregistrez l\'élève en « Non payé ».')]);
-            }
-        }
 
-        $student = DB::transaction(function () use ($data, $request, $np, $wantsNewParent, $parentIds, $subjectIds, $subjectPrix, $paymentStatut, $paymentPaye) {
+        $student = DB::transaction(function () use ($data, $request, $np, $wantsNewParent, $parentIds, $subjectIds, $subjectPrix, $paymentStatut, $paymentPaye, $paymentMode) {
             // parent: existing (picked) or matched by phone, else created inline with the next number
             $parent = null;
             if ($request->filled('parent_id')) {
@@ -136,7 +130,7 @@ class StudentController extends Controller
             $student->parents()->sync($parentIds);
             Matricule::refresh($student);
             $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
-            $this->createInitialMensualite($student, $paymentStatut, $paymentPaye);
+            $this->createInitialMensualite($student, $paymentStatut, $paymentPaye, $paymentMode);
             return $student;
         });
 
@@ -152,12 +146,13 @@ class StudentController extends Controller
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
             ->values();
+        $availableCredit = SessionBilling::availableCredit($student);
         $periode = today()->format('Y-m');
         $sessionRows = $student->subjects->map(function ($sub) use ($student, $periode) {
             return ['subject' => $sub] + SessionBilling::countUpTo($student, $sub, $periode, today());
         });
         $adjustments = \App\Models\SessionAdjustment::with(['subject', 'user'])->where('student_id', $student->id)->orderByDesc('id')->limit(30)->get();
-        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode'));
+        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode', 'availableCredit'));
     }
 
     /** Manual correction of the sessions held this month for one subject (up to today). */
@@ -186,7 +181,8 @@ class StudentController extends Controller
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
             ->values();
-        return view('students.edit', compact('student','subjects','unpaidPayments'));
+        $availableCredit = SessionBilling::availableCredit($student);
+        return view('students.edit', compact('student','subjects','unpaidPayments','availableCredit'));
     }
 
     public function update(Request $request, Student $student)
@@ -454,19 +450,28 @@ class StudentController extends Controller
     }
 
     /**
-     * First invoice at registration (period billing): only if the student's class is already active.
-     * Amount = monthly price x periods left in the month (from the period of the start date) / 6.
-     * Months between the class start and today that have no invoice are created too (registration back-dated).
+     * Registration cash is always recorded as an advance (Acompte), even with no class / no invoice.
+     * If a period invoice can be created, available credit is then applied to it.
      */
-    private function createInitialMensualite(Student $student, string $paymentStatut, $paymentPaye): void
+    private function createInitialMensualite(Student $student, string $paymentStatut, $paymentPaye, string $paymentMode = 'Espèces'): void
     {
         $student->load(['subjects', 'schoolClass']);
         $from = $student->date_inscription ? \Carbon\Carbon::parse($student->date_inscription) : now();
         $periode = $from->format('Y-m');
         $b = PeriodBilling::forStudent($student, $periode);
-        if (!$b['active']) return; // class not started: no invoice at all
-        $cash = $paymentStatut === 'Soldé' ? $b['total'] : ($paymentStatut === 'Partiel' ? (float) $paymentPaye : 0);
-        PeriodBilling::createInvoice($student, $periode, $cash);
+        if ($paymentStatut === 'Non payé') {
+            $cash = 0.0;
+        } elseif ($paymentStatut === 'Soldé') {
+            $cash = $paymentPaye !== null && $paymentPaye !== ''
+                ? (float) $paymentPaye
+                : (float) ($b['active'] ? $b['total'] : $b['full']);
+        } else {
+            $cash = (float) $paymentPaye;
+        }
+        if ($cash > 0) {
+            PeriodBilling::recordAdvance($student, $cash, $paymentMode ?: 'Espèces', $from->toDateString(), null, $periode);
+        }
+        PeriodBilling::createInvoice($student, $periode, 0);
     }
 
     /** AJAX: amount shown at registration (periods left in the month per subject; nothing if the class has not started). */

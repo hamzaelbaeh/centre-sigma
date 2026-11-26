@@ -151,6 +151,42 @@ class PeriodBilling
         return $payment;
     }
 
+    /**
+     * Cash received at registration (or later) is always stored as its own payment (type Acompte).
+     * credit_out makes SessionBilling::availableCredit apply it to the next invoice(s).
+     * Never returns null when $cash > 0 — independent of class / invoice.
+     */
+    public static function recordAdvance(Student $student, float $cash, string $mode = 'Espèces', ?string $date = null, ?string $reference = null, ?string $periode = null): ?Payment
+    {
+        $cash = round(max(0, $cash), 2);
+        if ($cash <= 0) return null;
+        $date = $date ?: now()->toDateString();
+        $periode = $periode ?: Carbon::parse($date)->format('Y-m');
+        $payment = Payment::create([
+            'student_id' => $student->id,
+            'type' => 'Acompte',
+            'montant' => $cash,
+            'paye' => $cash,
+            'full_amount' => $cash,
+            'credit_in' => 0,
+            'credit_out' => $cash,
+            'estimated' => false,
+            'periode' => $periode,
+            'sessions' => null,
+            'details' => ['source' => 'registration'],
+            'statut' => 'Soldé',
+            'school_year_id' => $student->school_year_id,
+        ]);
+        PaymentTransaction::create([
+            'payment_id' => $payment->id,
+            'date' => $date,
+            'montant' => $cash,
+            'mode' => $mode !== '' ? $mode : 'Espèces',
+            'reference' => $reference,
+        ]);
+        return $payment;
+    }
+
     /** Students that can be invoiced (suspended "Suspendu"/withdrawn/etc. are never invoiced). */
     private static function billableStudents()
     {

@@ -603,5 +603,14 @@
   "Aucun élève correspondant à ces niveaux": "Aucun élève correspondant à ces niveaux",
   "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.": "Décochez pour retirer un élève de cette classe uniquement ; il reste dans ses autres classes.",
   "Lycée / Baccalauréat": "Lycée / Baccalauréat",
-  ":n sélectionné(s)": ":n sélectionné(s)"
+  ":n sélectionné(s)": ":n sélectionné(s)",
+  "Paiement à l'inscription": "Paiement à l'inscription",
+  "Le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Chaque période = prix mensuel ÷ 6. L'élève paie à partir de la période de son inscription (ou du début du groupe). L'argent versé est toujours enregistré, même sans facture ; il sera déduit des factures.": "Le mois est divisé en 6 périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin). Chaque période = prix mensuel ÷ 6. L'élève paie à partir de la période de son inscription (ou du début du groupe). L'argent versé est toujours enregistré, même sans facture ; il sera déduit des factures.",
+  "Aucune facture pour l'instant (pas de groupe, ou le groupe n'a pas commencé). Le paiement sera tout de même enregistré comme crédit.": "Aucune facture pour l'instant (pas de groupe, ou le groupe n'a pas commencé). Le paiement sera tout de même enregistré comme crédit.",
+  "Paiement complet": "Paiement complet",
+  "Ce montant sera enregistré comme paiement (crédit) et appliqué aux factures.": "Ce montant sera enregistré comme paiement (crédit) et appliqué aux factures.",
+  "Crédit disponible": "Crédit disponible",
+  "Il sera déduit des prochaines factures.": "Il sera déduit des prochaines factures.",
+  "Acompte": "Acompte",
+  "Prix mensuel complet": "Prix mensuel complet"
 }
