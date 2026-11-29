@@ -6,6 +6,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\ClassNiveaux;
 use Illuminate\Http\Request;
 
 class ClassController extends Controller
@@ -13,7 +14,7 @@ class ClassController extends Controller
     public function index()
     {
         $classes = SchoolClass::with(['teacher','students','room'])->withCount(['students as occupancy' => function($q){
-            $q->where('statut','Actif');
+            $q->where('students.statut','Actif');
         }])->orderBy('nom')->get();
         return view('classes.index', compact('classes'));
     }
@@ -22,7 +23,8 @@ class ClassController extends Controller
     {
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
-        return view('classes.create', compact('teachers','rooms'));
+        $selectedNiveaux = old('niveaux', []);
+        return view('classes.create', compact('teachers','rooms','selectedNiveaux'));
     }
 
     public function store(Request $request)
@@ -30,6 +32,8 @@ class ClassController extends Controller
         $data = $request->validate([
             'nom' => 'required|string',
             'niveau' => 'nullable|string',
+            'niveaux' => 'nullable|array',
+            'niveaux.*' => 'nullable|string|in:'.implode(',', Student::NIVEAUX_SCOLAIRES),
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
@@ -40,24 +44,72 @@ class ClassController extends Controller
             $room = Room::find($data['room_id']);
             $data['salle'] = $room?->nom;
         }
-        SchoolClass::create($data);
+        $niveaux = ClassNiveaux::ordered($request->input('niveaux', []));
+        unset($data['niveaux']);
+        $data['niveau'] = $niveaux ? ClassNiveaux::summarize($niveaux) : ($data['niveau'] ?? null);
+        $class = SchoolClass::create($data);
+        $class->syncLevels($niveaux);
         return redirect()->route('classes.index')->with('success', __('Classe créée.'));
     }
 
-    public function show(SchoolClass $class)
+    public function show(Request $request, SchoolClass $class)
     {
-        $class->load(['teacher','students','subjects','timetableSlots.subject','room']);
-        $assignableStudents = Student::with('schoolClass')->orderBy('nom')->orderBy('prenom')->get();
-        return view('classes.show', compact('class','assignableStudents'));
+        $class->load(['teacher','students.subjects','subjects','timetableSlots.subject','room']);
+
+        $niveauOrder = array_flip(Student::NIVEAUX_SCOLAIRES);
+        $niveaux = $class->students
+            ->pluck('niveau_scolaire')
+            ->filter()
+            ->unique()
+            ->sortBy(fn ($n) => $niveauOrder[$n] ?? 999)
+            ->values();
+
+        $subjects = $class->students
+            ->flatMap(fn ($s) => $s->subjects)
+            ->unique('id')
+            ->sortBy('nom')
+            ->values();
+
+        $filterNiveau = trim((string) $request->query('niveau', ''));
+        if ($filterNiveau === 'all') {
+            $filterNiveau = '';
+        }
+        $matiere = trim((string) $request->query('matiere', ''));
+        $filterSubjectId = ($matiere !== '' && $matiere !== 'all') ? (int) $matiere : 0;
+
+        $students = $class->students;
+        if ($filterNiveau !== '') {
+            $students = $students->where('niveau_scolaire', $filterNiveau);
+        }
+        if ($filterSubjectId > 0) {
+            $students = $students->filter(fn ($s) => $s->subjects->contains('id', $filterSubjectId));
+        }
+        $students = $students->values();
+        $filteredCount = $students->count();
+        $totalCount = $class->students->count();
+
+        $assignableStudents = Student::with(['schoolClass','schoolClasses','subjects'])->orderBy('nom')->orderBy('prenom')->get();
+        return view('classes.show', compact(
+            'class', 'assignableStudents', 'students', 'niveaux', 'subjects',
+            'filterNiveau', 'filterSubjectId', 'filteredCount', 'totalCount'
+        ));
     }
 
     public function edit(SchoolClass $class)
     {
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $rooms = Room::active()->get();
-        $class->load('students');
-        $assignableStudents = Student::with('schoolClass')->orderBy('nom')->orderBy('prenom')->get();
-        return view('classes.edit', compact('class','teachers','rooms','assignableStudents'));
+        $class->load(['students.schoolClasses','students.subjects','classLevels']);
+        $members = $class->students->sortBy(fn ($s) => [$s->nom, $s->prenom])->values();
+        $memberIds = $members->pluck('id')->all();
+        $addableStudents = Student::with(['schoolClasses','subjects'])
+            ->whereNotIn('id', $memberIds ?: [0])
+            ->orderByRaw("CASE WHEN statut = 'Actif' THEN 0 ELSE 1 END")
+            ->orderBy('nom')->orderBy('prenom')
+            ->get();
+        $selectedNiveaux = old('niveaux', $class->levelList());
+
+        return view('classes.edit', compact('class','teachers','rooms','members','addableStudents','selectedNiveaux'));
     }
 
     public function update(Request $request, SchoolClass $class)
@@ -65,6 +117,8 @@ class ClassController extends Controller
         $data = $request->validate([
             'nom' => 'required|string',
             'niveau' => 'nullable|string',
+            'niveaux' => 'nullable|array',
+            'niveaux.*' => 'nullable|string|in:'.implode(',', Student::NIVEAUX_SCOLAIRES),
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
@@ -76,7 +130,16 @@ class ClassController extends Controller
             $data['room_id'] = null;
             $data['salle'] = null;
         }
+        $niveaux = ClassNiveaux::ordered($request->input('niveaux', []));
+        unset($data['niveaux']);
+        $currentLevels = $class->levelList();
+        if ($niveaux !== $currentLevels) {
+            $data['niveau'] = ClassNiveaux::summarize($niveaux);
+        } else {
+            unset($data['niveau']);
+        }
         $class->update($data);
+        $class->syncLevels($niveaux);
         return redirect()->route('classes.index')->with('success', __('Classe mise à jour.'));
     }
 
@@ -87,8 +150,8 @@ class ClassController extends Controller
     }
 
     /**
-     * Sync students assigned to this class (manual assignment).
-     * Checked students get class_id = this class; previously assigned but unchecked get class_id = null.
+     * Sync membership for THIS class only. Students stay in their other classes.
+     * students.class_id is kept as the first (lowest id) attached class.
      */
     public function syncStudents(Request $request, SchoolClass $class)
     {
@@ -97,13 +160,20 @@ class ClassController extends Controller
             'students.*' => 'exists:students,id',
         ]);
         $ids = array_values(array_unique(array_map('intval', $data['students'] ?? [])));
-
-        Student::where('class_id', $class->id)
-            ->whereNotIn('id', $ids ?: [0])
-            ->update(['class_id' => null]);
-
-        if (!empty($ids)) {
-            Student::whereIn('id', $ids)->update(['class_id' => $class->id]);
+        $previous = $class->students()->pluck('students.id')->all();
+        $prevSorted = $previous;
+        $newSorted = $ids;
+        sort($prevSorted);
+        sort($newSorted);
+        if ($prevSorted === $newSorted) {
+            return back()->with('success', __('Affectation des élèves mise à jour.'));
+        }
+        $class->students()->sync($ids);
+        $affected = array_values(array_unique(array_merge($previous, $ids)));
+        if ($affected) {
+            foreach (Student::whereIn('id', $affected)->get() as $st) {
+                $st->refreshPrimaryClassId();
+            }
         }
 
         return back()->with('success', __('Affectation des élèves mise à jour.'));

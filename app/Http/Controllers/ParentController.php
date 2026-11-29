@@ -31,6 +31,10 @@ class ParentController extends Controller
         $parents = ParentGuardian::withCount('students')->where(function ($w) use ($s, $digits) {
             $w->where('nom', 'like', "%$s%")->orWhere('prenom', 'like', "%$s%")->orWhere('telephone', 'like', "%$s%");
             if (strlen($digits) >= 3) $w->orWhere('telephone', 'like', "%$digits%");
+            if ($digits !== '' && ctype_digit($digits)) {
+                $num = (int) ltrim($digits, '0');
+                $w->orWhere('numero', $num === 0 ? (int) $digits : $num);
+            }
         })->orderBy('nom')->limit(10)->get();
         return response()->json($parents->map(fn ($p) => [
             'id' => $p->id, 'numero' => $p->numero_pad, 'display_id' => $p->display_id,

@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class ParentGuardian extends Model
 {
     protected $table = 'parents';
-    protected $fillable = ['nom','prenom','cin','telephone','email','adresse','profession'];
+    public const LIENS = ['أب', 'أم', 'ولي'];
+
+    protected $fillable = ['nom','prenom','cin','telephone','email','adresse','profession','lien'];
 
     protected static function booted(): void
     {

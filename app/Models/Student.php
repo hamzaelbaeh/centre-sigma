@@ -34,6 +34,18 @@ class Student extends Model
     }
     public function getFullNameAttribute(): string { return trim($this->nom.' '.$this->prenom); }
     public function schoolClass(): BelongsTo { return $this->belongsTo(SchoolClass::class, 'class_id'); }
+    public function schoolClasses(): BelongsToMany
+    {
+        return $this->belongsToMany(SchoolClass::class, 'class_student', 'student_id', 'class_id')->withTimestamps();
+    }
+    /** Keep students.class_id in sync with the first (lowest id) attached class. */
+    public function refreshPrimaryClassId(): void
+    {
+        $firstId = $this->schoolClasses()->orderBy('classes.id')->min('classes.id');
+        if ((int) ($this->class_id ?? 0) !== (int) ($firstId ?? 0)) {
+            $this->forceFill(['class_id' => $firstId])->save();
+        }
+    }
     public function schoolYear(): BelongsTo { return $this->belongsTo(SchoolYear::class); }
     public function parents(): BelongsToMany { return $this->belongsToMany(ParentGuardian::class, 'parent_student', 'student_id', 'parent_id'); }
     public function subjects(): BelongsToMany

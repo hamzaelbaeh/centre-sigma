@@ -29,7 +29,7 @@
       <div class="muted">{{ __('Aucune matière') }}</div>
     @endforelse
   </div>
-  <div style="margin-top:10px;font-weight:600">{{ __('Total mensuel estimé') }} : <span id="subjects-total">0,00</span> DH</div>
+  <div style="margin-top:10px;font-weight:600">{{ __('Prix mensuel complet') }} : <span id="subjects-total">0,00</span> DH</div>
 </div>
 <script>
 (function(){
@@ -52,13 +52,6 @@
       }
     });
     if (totalEl) totalEl.textContent = fmt(sum);
-    const payeHint = document.getElementById('payment-total-hint');
-    if (payeHint) payeHint.textContent = fmt(sum);
-    const payeInput = document.getElementById('payment_paye');
-    const statut = document.getElementById('payment_statut');
-    if (payeInput && statut && statut.value === 'Soldé') {
-      payeInput.value = sum.toFixed(2);
-    }
   }
   section.addEventListener('change', function(e){
     if (e.target.classList.contains('subject-check')) {

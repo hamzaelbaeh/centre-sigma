@@ -9,6 +9,7 @@ use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Services\Matricule;
+use App\Services\PeriodBilling;
 use App\Services\SessionBilling;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ class StudentController extends Controller
 {
     public function index(Request $request)
     {
-        $q = Student::with(['schoolClass','parents']);
+        $q = Student::with(['schoolClass','schoolClasses','parents']);
         if ($search = $request->get('q')) {
             $q->where(function($w) use ($search) {
                 $w->where('nom','like',"%$search%")
@@ -26,7 +27,12 @@ class StudentController extends Controller
                   ->orWhere('telephone','like',"%$search%");
             });
         }
-        if ($request->filled('class_id')) $q->where('class_id', $request->class_id);
+        if ($request->filled('class_id')) {
+            $q->where(function ($w) use ($request) {
+                $w->where('class_id', $request->class_id)
+                    ->orWhereHas('schoolClasses', fn ($c) => $c->where('classes.id', $request->class_id));
+            });
+        }
         if ($request->filled('statut')) $q->where('statut', $request->statut);
         $students = $q->orderBy('nom')->paginate(25)->withQueryString();
         $classes = SchoolClass::orderBy('nom')->get();
@@ -54,6 +60,8 @@ class StudentController extends Controller
             'adresse' => 'nullable|string',
             'niveau_scolaire' => 'nullable|string|in:'.implode(',', \App\Models\Student::NIVEAUX_SCOLAIRES),
             'class_id' => 'nullable|exists:classes,id',
+            'class_ids' => 'nullable|array',
+            'class_ids.*' => 'exists:classes,id',
             'date_inscription' => 'nullable|date',
             'statut' => 'nullable|string',
             'code_massar' => 'nullable|string',
@@ -66,8 +74,9 @@ class StudentController extends Controller
             'subject_prix.*' => 'nullable|numeric|min:0',
             'payment_statut' => 'nullable|in:Non payé,Partiel,Soldé',
             'payment_paye' => 'nullable|numeric|min:0',
+            'payment_mode' => 'nullable|in:Espèces,Virement,Chèque,Carte',
         ]);
-        if (($data['payment_statut'] ?? 'Non payé') === 'Partiel') {
+        if (in_array($data['payment_statut'] ?? 'Non payé', ['Partiel', 'Soldé'], true)) {
             $request->validate([
                 'payment_paye' => 'required|numeric|min:0.01',
             ]);
@@ -92,11 +101,12 @@ class StudentController extends Controller
         $subjectPrix = $data['subject_prix'] ?? [];
         $paymentStatut = $data['payment_statut'] ?? 'Non payé';
         $paymentPaye = $data['payment_paye'] ?? null;
+        $paymentMode = $data['payment_mode'] ?? 'Espèces';
         $parentIds = $data['parents'] ?? [];
-        unset($data['parents'], $data['parent_id'], $data['subjects'], $data['subject_prix'], $data['payment_statut'], $data['payment_paye']);
+        unset($data['parents'], $data['parent_id'], $data['subjects'], $data['subject_prix'], $data['payment_statut'], $data['payment_paye'], $data['payment_mode']);
         $data['date_inscription'] = $data['date_inscription'] ?? now()->toDateString();
 
-        $student = DB::transaction(function () use ($data, $request, $np, $wantsNewParent, $parentIds, $subjectIds, $subjectPrix, $paymentStatut, $paymentPaye) {
+        $student = DB::transaction(function () use ($data, $request, $np, $wantsNewParent, $parentIds, $subjectIds, $subjectPrix, $paymentStatut, $paymentPaye, $paymentMode) {
             // parent: existing (picked) or matched by phone, else created inline with the next number
             $parent = null;
             if ($request->filled('parent_id')) {
@@ -111,11 +121,16 @@ class StudentController extends Controller
             if ($parent) $parentIds = [$parent->id];
 
             $data['matricule'] = Matricule::next($data['niveau_scolaire'] ?? null);
+            $classIds = $this->requestedClassIds($request, $data);
+            unset($data['class_ids']);
+            $data['class_id'] = $classIds[0] ?? null;
             $student = Student::create($data);
+            $student->schoolClasses()->sync($classIds);
+            $student->refreshPrimaryClassId();
             $student->parents()->sync($parentIds);
             Matricule::refresh($student);
             $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
-            $this->createInitialMensualite($student, $paymentStatut, $paymentPaye);
+            $this->createInitialMensualite($student, $paymentStatut, $paymentPaye, $paymentMode);
             return $student;
         });
 
@@ -126,17 +141,18 @@ class StudentController extends Controller
 
     public function show(Student $student)
     {
-        $student->load(['schoolClass','parents','payments','subjects']);
+        $student->load(['schoolClass','schoolClasses','parents','payments','subjects']);
         $unpaidPayments = $student->payments
             ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
             ->sortByDesc('periode')
             ->values();
+        $availableCredit = SessionBilling::availableCredit($student);
         $periode = today()->format('Y-m');
         $sessionRows = $student->subjects->map(function ($sub) use ($student, $periode) {
             return ['subject' => $sub] + SessionBilling::countUpTo($student, $sub, $periode, today());
         });
         $adjustments = \App\Models\SessionAdjustment::with(['subject', 'user'])->where('student_id', $student->id)->orderByDesc('id')->limit(30)->get();
-        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode'));
+        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode', 'availableCredit'));
     }
 
     /** Manual correction of the sessions held this month for one subject (up to today). */
@@ -154,16 +170,19 @@ class StudentController extends Controller
             return back()->with('success', __('Aucun changement : le nombre de séances est déjà :n.', ['n' => $cur['count']]));
         }
         SessionBilling::adjustSessions($student, $subject, (int) $data['new_count'], $data['note'] ?? null, \Illuminate\Support\Facades\Auth::id());
-        return back()->with('success', __('Séances corrigées : :old → :new (:subject). La facture du mois est mise à jour.', ['old' => $cur['count'], 'new' => $data['new_count'], 'subject' => $subject->nom]));
+        return back()->with('success', __('Séances corrigées : :old → :new (:subject).', ['old' => $cur['count'], 'new' => $data['new_count'], 'subject' => $subject->nom]));
     }
 
     public function edit(Student $student)
     {
-        $classes = SchoolClass::orderBy('nom')->get();
-        $parents = ParentGuardian::orderBy('nom')->get();
         $subjects = Subject::orderBy('nom')->get();
-        $student->load(['parents','subjects']);
-        return view('students.edit', compact('student','classes','parents','subjects'));
+        $student->load(['parents','subjects','payments','schoolClasses','schoolClass']);
+        $unpaidPayments = $student->payments
+            ->filter(fn ($p) => $p->statut !== 'Annulé' && (float)$p->paye < (float)$p->montant)
+            ->sortByDesc('periode')
+            ->values();
+        $availableCredit = SessionBilling::availableCredit($student);
+        return view('students.edit', compact('student','subjects','unpaidPayments','availableCredit'));
     }
 
     public function update(Request $request, Student $student)
@@ -180,6 +199,8 @@ class StudentController extends Controller
             'adresse' => 'nullable|string',
             'niveau_scolaire' => 'nullable|string|in:'.implode(',', \App\Models\Student::NIVEAUX_SCOLAIRES),
             'class_id' => 'nullable|exists:classes,id',
+            'class_ids' => 'nullable|array',
+            'class_ids.*' => 'exists:classes,id',
             'date_inscription' => 'nullable|date',
             'statut' => 'nullable|string',
             'code_massar' => 'nullable|string',
@@ -196,8 +217,12 @@ class StudentController extends Controller
         $parents = $data['parents'] ?? [];
         $subjectIds = $data['subjects'] ?? [];
         $subjectPrix = $data['subject_prix'] ?? [];
-        unset($data['parents'], $data['subjects'], $data['subject_prix']);
+        $classIds = $this->requestedClassIds($request, $data);
+        unset($data['parents'], $data['subjects'], $data['subject_prix'], $data['class_ids']);
+        $data['class_id'] = $classIds[0] ?? null;
         $student->update($data);
+        $student->schoolClasses()->sync($classIds);
+        $student->refreshPrimaryClassId();
         $student->parents()->sync($parents);
         Matricule::refresh($student->fresh());
         $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
@@ -353,6 +378,10 @@ class StudentController extends Controller
 
             if ($student) {
                 $student->update($payload);
+                if (!empty($payload['class_id'])) {
+                    $student->schoolClasses()->syncWithoutDetaching([(int) $payload['class_id']]);
+                    $student->refreshPrimaryClassId();
+                }
                 $this->importLinkParent($student, $data, false);
                 $updated++;
             } else {
@@ -362,6 +391,10 @@ class StudentController extends Controller
                 $payload['school_year_id'] = $yearId;
                 $payload['date_inscription'] = now()->toDateString();
                 $student = Student::create($payload);
+                if (!empty($payload['class_id'])) {
+                    $student->schoolClasses()->syncWithoutDetaching([(int) $payload['class_id']]);
+                    $student->refreshPrimaryClassId();
+                }
                 $this->importLinkParent($student, $data, true);
                 $created++;
             }
@@ -417,20 +450,37 @@ class StudentController extends Controller
     }
 
     /**
-     * First invoice at registration: parent pays the FULL month; consumed = sessions held from the registration date
-     * to month end x session price (estimate until the month is closed); the difference is credit for the next month.
+     * Registration cash is always recorded as an advance (Acompte), even with no class / no invoice.
+     * If a period invoice can be created, available credit is then applied to it.
      */
-    private function createInitialMensualite(Student $student, string $paymentStatut, $paymentPaye): void
+    private function createInitialMensualite(Student $student, string $paymentStatut, $paymentPaye, string $paymentMode = 'Espèces'): void
     {
-        $student->load('subjects');
+        $student->load(['subjects', 'schoolClass']);
         $from = $student->date_inscription ? \Carbon\Carbon::parse($student->date_inscription) : now();
         $periode = $from->format('Y-m');
-        $full = SessionBilling::breakdown($student->class_id, SessionBilling::studentSubjects($student), $periode, $from)['full'];
-        $cash = $paymentStatut === 'Soldé' ? $full : ($paymentStatut === 'Partiel' ? (float) $paymentPaye : 0);
-        SessionBilling::createInvoice($student, $periode, $from, $cash);
+        $b = PeriodBilling::forStudent($student, $periode);
+        if ($paymentStatut === 'Non payé') {
+            $cash = 0.0;
+        } else {
+            // Whatever was typed is the cash received. If دفع كامل was left at the prefilled
+            // total and the field is empty, fall back to the full monthly sum (never the period due).
+            $typed = $paymentPaye !== null && $paymentPaye !== '' ? (float) $paymentPaye : null;
+            $full = (float) ($b['full'] ?: $student->monthlyFeeAmount());
+            if ($typed !== null) {
+                $cash = $typed;
+            } elseif ($paymentStatut === 'Soldé') {
+                $cash = $full;
+            } else {
+                $cash = 0.0;
+            }
+        }
+        if ($cash > 0) {
+            PeriodBilling::recordAdvance($student, $cash, $paymentMode ?: 'Espèces', $from->toDateString(), null, $periode);
+        }
+        PeriodBilling::createInvoice($student, $periode, 0);
     }
 
-    /** AJAX: estimate shown at registration (sessions held from the date to month end per subject). */
+    /** AJAX: amount shown at registration (periods left in the month per subject; nothing if the class has not started). */
     public function billingPreview(Request $request)
     {
         $classId = $request->integer('class_id') ?: null;
@@ -439,7 +489,7 @@ class StudentController extends Controller
             $subjects[(int) $id] = (float) $prix;
         }
         $from = $request->filled('date') ? \Carbon\Carbon::parse($request->input('date')) : now();
-        return response()->json(SessionBilling::breakdown($classId, $subjects, $from->format('Y-m'), $from));
+        return response()->json(PeriodBilling::breakdown($classId, $subjects, $from->format('Y-m'), $from));
     }
 
     public function withdraw(Student $student)
@@ -447,5 +497,79 @@ class StudentController extends Controller
         $student->update(['statut' => \App\Services\SessionBilling::WITHDRAWN, 'retire_at' => now()]);
         \App\Models\StudentAlert::where('student_id', $student->id)->whereNull('read_at')->update(['read_at' => now()]);
         return back()->with('success', __('التلميذ تسجّل كمنسحب (ما مهتمش).'));
+    }
+
+    /**
+     * Add a parent to a student from the edit page.
+     * Same phone as an existing parent → link that parent, do not create a duplicate.
+     */
+    public function attachParent(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'nullable|string|max:255',
+            'telephone' => 'required|string|max:30',
+            'lien' => 'nullable|in:'.implode(',', ParentGuardian::LIENS),
+        ]);
+        $existing = Matricule::findParentByPhone($data['telephone']);
+        if ($existing) {
+            $student->parents()->syncWithoutDetaching([$existing->id]);
+            Matricule::refresh($student->fresh());
+            session()->flash('success', __('Un parent avec ce téléphone existait déjà : il a été lié à l\'élève.'));
+            return response()->json(['ok' => true, 'linked_existing' => true, 'parent_id' => $existing->id]);
+        }
+        $parent = ParentGuardian::create($data);
+        $student->parents()->syncWithoutDetaching([$parent->id]);
+        Matricule::refresh($student->fresh());
+        session()->flash('success', __('Parent ajouté.'));
+        return response()->json(['ok' => true, 'linked_existing' => false, 'parent_id' => $parent->id]);
+    }
+
+    /**
+     * Update a linked parent's info. Changes apply to all of that parent's children.
+     */
+    public function updateParent(Request $request, Student $student, ParentGuardian $parent)
+    {
+        abort_unless($student->parents()->where('parents.id', $parent->id)->exists(), 404);
+        $data = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'nullable|string|max:255',
+            'telephone' => ['nullable', 'string', 'max:30', function ($attr, $value, $fail) use ($parent) {
+                if (filled($value) && Matricule::findParentByPhone($value, $parent->id)) {
+                    $fail(__('Ce numéro de téléphone existe déjà pour un autre parent.'));
+                }
+            }],
+            'lien' => 'nullable|in:'.implode(',', ParentGuardian::LIENS),
+        ]);
+        $parent->update($data);
+        session()->flash('success', __('Parent mis à jour. Cette modification s\'applique à tous ses enfants.'));
+        return response()->json(['ok' => true]);
+    }
+
+    /** Replace the student's link with another existing parent (the old parent is not deleted). */
+    public function replaceParent(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'current_parent_id' => 'required|integer|exists:parents,id',
+            'parent_id' => 'required|integer|exists:parents,id|different:current_parent_id',
+        ]);
+        abort_unless($student->parents()->where('parents.id', $data['current_parent_id'])->exists(), 404);
+        $student->parents()->detach($data['current_parent_id']);
+        $student->parents()->syncWithoutDetaching([$data['parent_id']]);
+        Matricule::refresh($student->fresh());
+        session()->flash('success', __('Le parent a été remplacé.'));
+        return response()->json(['ok' => true]);
+    }
+
+    private function requestedClassIds(Request $request, array $data = []): array
+    {
+        if ($request->boolean('class_ids_sync') || $request->exists('class_ids')) {
+            $ids = $request->input('class_ids', []);
+        } elseif (!empty($data['class_id']) || $request->filled('class_id')) {
+            $ids = [$data['class_id'] ?? $request->input('class_id')];
+        } else {
+            $ids = [];
+        }
+        return array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
     }
 }
