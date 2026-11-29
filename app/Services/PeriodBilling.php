@@ -20,6 +20,7 @@ use Carbon\CarbonInterface;
  *  - Start date = the later of the student's date_inscription and his class's date_debut (class start).
  *  - NO invoice while the student has no class, or his class has not started yet (date_debut in the future).
  *    A class without date_debut is treated as already running (bill from the later of month start and date_inscription).
+ *  - Starting on day 25 or later (FREE_FROM_DAY) costs nothing that month: the first invoice is the next month, full.
  *  - Amounts are rounded to 2 decimals per subject; 6/6 is exactly the monthly price.
  * Teacher pay is not concerned here.
  */
@@ -39,9 +40,13 @@ class PeriodBilling
         return $n;
     }
 
-    /** Periods billed when starting on $day: from its period to period 6 inclusive. */
+    /** Starting on or after this day of the month costs nothing that month: billing begins the next month. */
+    public const FREE_FROM_DAY = 25;
+
+    /** Periods billed when starting on $day: from its period to period 6 inclusive (0 from FREE_FROM_DAY on). */
     public static function periodsFrom(int $day): int
     {
+        if ($day >= self::FREE_FROM_DAY) return 0;
         return self::PERIODS - self::periodOf($day) + 1;
     }
 
