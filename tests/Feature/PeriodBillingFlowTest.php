@@ -70,6 +70,20 @@ class PeriodBillingFlowTest extends TestCase
         $this->assertEquals(270.0, (float) PeriodBilling::createInvoice($s, '2026-12')->montant);
     }
 
+    public function test_registration_from_the_25th_is_free_until_next_month(): void
+    {
+        Carbon::setTestNow('2026-11-29');
+        $math = $this->subject(150);
+        $c = $this->klass('Maths', null, $math);
+        $late = $this->student([$c], '2026-11-25', [$math->id => 150]);
+        $this->assertNull(PeriodBilling::createInvoice($late, '2026-11'));          // day 25: nothing this month
+        $this->assertSame(0, PeriodBilling::generateMonth('2026-11'));
+        $this->assertEquals(150.0, (float) PeriodBilling::createInvoice($late, '2026-12')->montant); // next month full
+
+        $s24 = $this->student([$c], '2026-11-24', [$math->id => 150]);
+        $this->assertEquals(50.0, (float) PeriodBilling::createInvoice($s24, '2026-11')->montant);  // day 24: period 5 = 2/6
+    }
+
     public function test_subject_without_class_is_not_invoiced_and_class_without_date_is_running(): void
     {
         Carbon::setTestNow('2026-11-25');
