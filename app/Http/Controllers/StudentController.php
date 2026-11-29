@@ -503,13 +503,15 @@ class StudentController extends Controller
     /** AJAX: amount shown at registration (periods left in the month per subject; nothing if the class has not started). */
     public function billingPreview(Request $request)
     {
-        $classId = $request->integer('class_id') ?: null;
+        // all classes picked in the form (each class = one subject); class_id kept for older forms
+        $classIds = array_values(array_filter(array_map('intval', (array) $request->input('class_ids', []))));
+        if (!$classIds && $request->integer('class_id')) $classIds = [$request->integer('class_id')];
         $subjects = [];
         foreach ((array) $request->input('subjects', []) as $id => $prix) {
             $subjects[(int) $id] = (float) $prix;
         }
         $from = $request->filled('date') ? \Carbon\Carbon::parse($request->input('date')) : now();
-        return response()->json(PeriodBilling::breakdown($classId, $subjects, $from->format('Y-m'), $from));
+        return response()->json(PeriodBilling::breakdown($classIds, $subjects, $from->format('Y-m'), $from));
     }
 
     public function withdraw(Student $student)

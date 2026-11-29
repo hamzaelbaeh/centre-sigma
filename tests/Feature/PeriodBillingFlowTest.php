@@ -5,88 +5,170 @@ use App\Models\Payment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\User;
 use App\Services\PeriodBilling;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * 6-period billing, per subject:
+ *  - each subject starts at the later of the registration date and the start date of the class teaching it;
+ *  - a class without start date is already running; a subject taught by none of the student's classes is not invoiced;
+ *  - each class teaches one subject; existing invoices never change afterwards.
+ */
 class PeriodBillingFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function student(?SchoolClass $c, string $insc, array $prix): Student
+    private function subject(float $prix, string $nom = null): Subject
     {
-        $s = Student::create(['nom' => 'T', 'prenom' => 'S'.rand(1, 99999), 'statut' => 'Actif', 'class_id' => $c?->id, 'date_inscription' => $insc]);
-        $sync = [];
-        foreach ($prix as $p) { $sub = Subject::create(['nom' => 'M'.rand(1, 99999), 'prix' => $p]); $sync[$sub->id] = ['prix' => $p]; }
-        $s->subjects()->sync($sync);
+        return Subject::create(['nom' => $nom ?? 'M'.rand(1, 99999), 'prix' => $prix]);
+    }
+
+    private function klass(string $nom, ?string $debut, ?Subject $subject): SchoolClass
+    {
+        $c = SchoolClass::create(['nom' => $nom, 'date_debut' => $debut]);
+        $c->setSubject($subject?->id);
+        return $c;
+    }
+
+    /** @param SchoolClass[] $classes @param array<int, float> $prix subject_id => monthly price */
+    private function student(array $classes, string $insc, array $prix): Student
+    {
+        $s = Student::create(['nom' => 'T', 'prenom' => 'S'.rand(1, 99999), 'statut' => 'Actif', 'date_inscription' => $insc]);
+        $s->schoolClasses()->sync(collect($classes)->pluck('id')->all());
+        $s->refreshPrimaryClassId();
+        $s->subjects()->sync(collect($prix)->map(fn ($p) => ['prix' => $p])->all());
         return $s->fresh();
     }
 
-    public function test_flow(): void
+    private function line(Payment $p, Subject $sub): array
+    {
+        return collect($p->details)->firstWhere('subject_id', $sub->id);
+    }
+
+    public function test_each_subject_starts_from_its_own_class(): void
+    {
+        Carbon::setTestNow('2026-11-25');
+        $math = $this->subject(150, 'Maths');
+        $fr = $this->subject(120, 'Français');
+        $running = $this->klass('Maths A', '2026-09-01', $math);   // already running
+        $later = $this->klass('Français B', '2026-11-23', $fr);    // starts after the registration
+
+        // Sara registers on 12/11 (period 3): maths from 12/11 = 4/6; french from 23/11 (period 5) = 2/6
+        $s = $this->student([$running, $later], '2026-11-12', [$math->id => 150, $fr->id => 120]);
+        $p = PeriodBilling::createInvoice($s, '2026-11');
+        $this->assertEquals(100.0, $this->line($p, $math)['amount']);
+        $this->assertSame('2026-11-12', $this->line($p, $math)['from']);
+        $this->assertEquals(40.0, $this->line($p, $fr)['amount']);
+        $this->assertSame('2026-11-23', $this->line($p, $fr)['from']);
+        $this->assertEquals(140.0, (float) $p->montant);
+        $this->assertEquals(270.0, (float) $p->full_amount);
+
+        // next month: both full
+        $this->assertEquals(270.0, (float) PeriodBilling::createInvoice($s, '2026-12')->montant);
+    }
+
+    public function test_subject_without_class_is_not_invoiced_and_class_without_date_is_running(): void
+    {
+        Carbon::setTestNow('2026-11-25');
+        $math = $this->subject(150);
+        $svt = $this->subject(100);
+        $noDate = $this->klass('Maths', null, $math);
+
+        $s = $this->student([$noDate], '2026-11-07', [$math->id => 150, $svt->id => 100]);
+        $p = PeriodBilling::createInvoice($s, '2026-11');
+        $this->assertEquals(125.0, $this->line($p, $math)['amount']); // from 07/11 = 5/6
+        $this->assertEquals(0.0, $this->line($p, $svt)['amount']);    // no class teaches SVT
+        $this->assertEquals(125.0, (float) $p->montant);
+
+        // no class at all => no invoice
+        $this->assertNull(PeriodBilling::createInvoice($this->student([], '2026-11-01', [$math->id => 150]), '2026-11'));
+    }
+
+    public function test_class_without_subject_yet_covers_the_student_subjects(): void
+    {
+        // transition for classes created before the subject field existed
+        Carbon::setTestNow('2026-11-25');
+        $math = $this->subject(150);
+        $legacy = $this->klass('Ancien groupe', '2026-11-16', null);
+        $s = $this->student([$legacy], '2026-11-02', [$math->id => 150]);
+        $this->assertEquals(75.0, (float) PeriodBilling::createInvoice($s, '2026-11')->montant); // from 16/11 = 3/6
+    }
+
+    public function test_changing_class_or_class_start_never_changes_existing_invoices(): void
+    {
+        Carbon::setTestNow('2026-11-25');
+        $admin = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $math = $this->subject(150);
+        $a = $this->klass('Maths A', '2026-09-01', $math);
+        $b = $this->klass('Maths B', '2026-11-20', $math);
+        $s = $this->student([$a], '2026-11-01', [$math->id => 150]);
+        $inv = PeriodBilling::createInvoice($s, '2026-11');
+        $before = $inv->only(['montant', 'paye', 'statut', 'details']);
+
+        // move the student to another class, change the class start date and its subject
+        $s->schoolClasses()->sync([$b->id]);
+        $s->refreshPrimaryClassId();
+        $this->actingAs($admin)->put(route('classes.update', $a), ['nom' => 'Maths A', 'date_debut' => '2026-11-26', 'subject_id' => $this->subject(90)->id]);
+
+        $this->assertSame($before, $inv->fresh()->only(['montant', 'paye', 'statut', 'details']));
+        // only the next invoices follow the new class
+        $this->assertEquals(150.0, (float) PeriodBilling::createInvoice($s->fresh(), '2026-12')->montant);
+    }
+
+    public function test_generate_month_and_class_start(): void
     {
         Carbon::setTestNow('2026-11-19');
-        $inactive = SchoolClass::create(['nom' => 'A']);
-        $active = SchoolClass::create(['nom' => 'B', 'date_debut' => '2026-10-01']);
-        $later = SchoolClass::create(['nom' => 'C', 'date_debut' => '2026-11-12']);
+        $math = $this->subject(150);
+        $future = $this->klass('Futur', '2026-12-07', $math);
+        $s = $this->student([$future], '2026-11-02', [$math->id => 150]);
 
-        // no class / inactive class => no invoice
-        $this->assertNull(PeriodBilling::createInvoice($this->student(null, '2026-11-01', [150]), '2026-11'));
-        $this->assertNull(PeriodBilling::createInvoice($this->student($inactive, '2026-11-01', [150]), '2026-11'));
+        $this->assertSame(0, PeriodBilling::generateMonth('2026-11')); // class starts in December
+        $future->update(['date_debut' => '2026-11-16']);
+        $this->assertSame(1, PeriodBilling::generateForClass($future->fresh()));
+        $this->assertEquals(75.0, (float) Payment::where('student_id', $s->id)->first()->montant);
+        $this->assertSame(0, PeriodBilling::generateMonth('2026-11')); // existing invoice is kept, never duplicated
+    }
 
-        // registration on the 7th in an active class: 5/6
-        $p = PeriodBilling::createInvoice($this->student($active, '2026-11-07', [150, 130]), '2026-11');
-        $this->assertEquals(233.33, (float) $p->montant);
-        $this->assertEquals(280, (float) $p->full_amount);
-
-        // registered before class start (12th => period 3) => 4/6
-        $s = $this->student($later, '2026-11-02', [150]);
-        $this->assertEquals(100, (float) PeriodBilling::createInvoice($s, '2026-11')->montant);
-        // next month full
-        $this->assertEquals(150, (float) PeriodBilling::createInvoice($s, '2026-12')->montant);
-
-        // generateMonth skips inactive + existing
-        $n = PeriodBilling::generateMonth('2026-11');
-        $this->assertSame(0, $n);
-        // class becomes active => generateForClass creates its students' missing invoices
-        $inactive->update(['date_debut' => '2026-11-16']);
-        $this->assertSame(1, PeriodBilling::generateForClass($inactive->fresh()));
-        $this->assertEquals(75, (float) Payment::latest('id')->first()->montant);
+    public function test_class_form_saves_one_subject(): void
+    {
+        $admin = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $math = $this->subject(150, 'Maths');
+        $this->actingAs($admin)->get(route('classes.create'))->assertOk()->assertSee('subject_id', false);
+        $this->actingAs($admin)->post(route('classes.store'), ['nom' => 'G1', 'subject_id' => $math->id])->assertRedirect();
+        $c = SchoolClass::where('nom', 'G1')->first();
+        $this->assertSame([$math->id], $c->subjects()->pluck('subjects.id')->all());
+        $this->actingAs($admin)->get(route('classes.index'))->assertOk()->assertSee('Maths');
+        $this->actingAs($admin)->get(route('classes.edit', $c))->assertOk();
     }
 
     public function test_pages_render(): void
     {
         Carbon::setTestNow('2026-11-19');
-        $u = \App\Models\User::create(['username' => 'adm', 'name' => 'A', 'email' => 'a@a.a', 'password' => bcrypt('x'), 'role' => 'admin', 'is_active' => true]);
-        $c = SchoolClass::create(['nom' => 'B', 'date_debut' => '2026-11-07']);
-        $s = $this->student($c, '2026-11-03', [150]);
-        $sub = $s->subjects->first();
+        $u = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $math = $this->subject(150);
+        $c = $this->klass('B', '2026-11-07', $math);
         $this->actingAs($u);
         $this->get(route('classes.index'))->assertOk()->assertSee('07/11/2026');
-        $this->get(route('classes.create'))->assertOk()->assertSee('date_debut');
         $this->get(route('classes.edit', $c))->assertOk()->assertSee('2026-11-07');
         $this->get(route('students.create'))->assertOk();
-        $r = $this->getJson(route('students.billing_preview', ['class_id' => $c->id, 'date' => '2026-11-03', 'subjects' => [$sub->id => 150]]));
-        $r->assertOk()->assertJson(['active' => true, 'total' => 125, 'start' => '2026-11-07']);
-        $this->getJson(route('students.billing_preview', ['date' => '2026-11-03', 'subjects' => [$sub->id => 150]]))->assertJson(['active' => false, 'total' => 0]);
-        // registration in active class creates the prorated invoice; then show + receipt render
-        $this->post(route('students.store'), ['nom' => 'N', 'prenom' => 'P', 'class_id' => $c->id, 'date_inscription' => '2026-11-19',
-            'subjects' => [$sub->id], 'subject_prix' => [$sub->id => 150], 'payment_statut' => 'Soldé'])->assertRedirect();
+        $this->getJson(route('students.billing_preview', ['class_ids' => [$c->id], 'date' => '2026-11-03', 'subjects' => [$math->id => 150]]))
+            ->assertOk()->assertJson(['active' => true, 'total' => 125, 'start' => '2026-11-07']);
+        $this->getJson(route('students.billing_preview', ['date' => '2026-11-03', 'subjects' => [$math->id => 150]]))
+            ->assertJson(['active' => false, 'total' => 0]);
+
+        // registration: cash is kept as credit, the prorated invoice is paid from it
+        $this->post(route('students.store'), ['nom' => 'N', 'prenom' => 'P', 'class_ids' => [$c->id], 'date_inscription' => '2026-11-19',
+            'subjects' => [$math->id], 'subject_prix' => [$math->id => 150], 'payment_statut' => 'Soldé', 'payment_paye' => 150])->assertSessionHasNoErrors()->assertRedirect();
         $new = Student::where('nom', 'N')->first();
-        $inv = Payment::where('student_id', $new->id)->first();
-        $this->assertEquals(75, (float) $inv->montant);
-        $this->assertEquals(75, (float) $inv->paye);
+        $inv = Payment::where('student_id', $new->id)->where('type', 'Mensualité')->first();
+        $this->assertEquals(75, (float) $inv->montant); // 19/11 = period 4 => 3/6
         $this->assertSame('Soldé', $inv->statut);
         $this->get(route('students.show', $new))->assertOk();
         $this->get(route('students.receipt', $new))->assertOk();
-        // inactive class: no invoice; paying at registration is refused
-        $ina = SchoolClass::create(['nom' => 'X']);
-        $this->post(route('students.store'), ['nom' => 'Q', 'prenom' => 'P', 'class_id' => $ina->id, 'subjects' => [$sub->id], 'payment_statut' => 'Soldé'])
-            ->assertSessionHasErrors('payment_statut');
-        $this->post(route('students.store'), ['nom' => 'Q', 'prenom' => 'P', 'class_id' => $ina->id, 'subjects' => [$sub->id], 'payment_statut' => 'Non payé'])->assertRedirect();
-        $q = Student::where('nom', 'Q')->first();
-        $this->assertSame(0, Payment::where('student_id', $q->id)->count());
-        $this->get(route('students.receipt', $q))->assertOk();
+
         $this->post(route('payments.generate', ['periode' => '2026-11']))->assertRedirect();
         $this->get(route('payments.index'))->assertOk();
         $this->get(route('payments.stats'))->assertOk();

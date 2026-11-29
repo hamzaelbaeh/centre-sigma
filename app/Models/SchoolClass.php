@@ -19,6 +19,16 @@ class SchoolClass extends Model
         return $this->belongsToMany(Student::class, 'class_student', 'class_id', 'student_id')->withTimestamps();
     }
     public function subjects(): BelongsToMany { return $this->belongsToMany(Subject::class, 'class_subject', 'class_id', 'subject_id'); }
+
+    /** The single subject taught by this class (one subject per class), null while none was chosen. */
+    public function getSubjectAttribute(): ?Subject { return $this->subjects->first(); }
+
+    /** Set (or clear) the class subject; a class has exactly one subject. */
+    public function setSubject(?int $subjectId): void
+    {
+        $this->subjects()->sync($subjectId ? [$subjectId] : []);
+        $this->unsetRelation('subjects');
+    }
     public function timetableSlots(): HasMany { return $this->hasMany(TimetableSlot::class, 'class_id'); }
     public function fee(): HasOne { return $this->hasOne(Fee::class, 'class_id'); }
     public function getOccupancyAttribute(): int { return $this->students()->where('students.statut','Actif')->count(); }

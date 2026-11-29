@@ -28,12 +28,13 @@ class PeriodBillingTest extends TestCase
         }
     }
 
-    public function test_billing_start_requires_active_class(): void
+    public function test_billing_start_needs_a_class_and_uses_the_later_date(): void
     {
         $this->assertNull(PeriodBilling::billingStart(null, Carbon::parse('2026-11-03'), '2026-11'));
         $c = new SchoolClass();
-        $c->date_debut = null;
-        $this->assertNull(PeriodBilling::billingStart($c, Carbon::parse('2026-11-03'), '2026-11'));
+        $c->date_debut = null; // no start date = already running
+        $this->assertSame('2026-11-03', PeriodBilling::billingStart($c, Carbon::parse('2026-11-03'), '2026-11')->toDateString());
+        $this->assertSame('2026-11-01', PeriodBilling::billingStart($c, Carbon::parse('2026-10-15'), '2026-11')->toDateString(), 'registered earlier: full month');
         $c->date_debut = Carbon::parse('2026-12-07');
         $this->assertNull(PeriodBilling::billingStart($c, Carbon::parse('2026-11-03'), '2026-11'), 'class starts next month');
         $this->assertSame('2026-12-07', PeriodBilling::billingStart($c, Carbon::parse('2026-11-03'), '2026-12')->toDateString());
