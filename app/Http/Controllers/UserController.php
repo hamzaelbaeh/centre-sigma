@@ -21,8 +21,8 @@ class UserController extends Controller
         $data = $request->validate([
             'username'=>'required|string|unique:users,username',
             'name'=>'required|string',
-            'role'=>'nullable|string',
-            'password'=>'required|string|min:4',
+            'role'=>['nullable', Rule::in(User::ROLES)],
+            'password'=>'required|string|min:8',
             'is_active'=>'nullable|boolean',
         ]);
         $data['role'] = $data['role'] ?? 'Secrétaire';
@@ -39,11 +39,17 @@ class UserController extends Controller
         $data = $request->validate([
             'username'=>['required','string',Rule::unique('users')->ignore($user->id)],
             'name'=>'required|string',
-            'role'=>'nullable|string',
-            'password'=>'nullable|string|min:4',
+            'role'=>['nullable', Rule::in(User::ROLES)],
+            'password'=>'nullable|string|min:8',
             'is_active'=>'nullable|boolean',
         ]);
         $data['is_active'] = $request->boolean('is_active');
+        // An admin cannot lock themselves out (deactivate own account or drop own admin role).
+        if ($user->id === auth()->id()
+            && (! $data['is_active'] || ! in_array($data['role'] ?? $user->role, User::ADMIN_ROLES, true))
+            && in_array($user->role, User::ADMIN_ROLES, true)) {
+            return back()->withInput()->withErrors(['role' => __('Vous ne pouvez pas retirer vos propres droits d\'administration ni désactiver votre compte.')]);
+        }
         if (empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
         $user->update($data);

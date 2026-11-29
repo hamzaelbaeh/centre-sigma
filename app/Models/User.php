@@ -33,4 +33,23 @@ class User extends Authenticatable
     {
         return 'id';
     }
+
+    /** Roles offered in the users form. */
+    public const ROLES = ['Administrateur', 'Direction', 'Comptable', 'Secrétaire', 'Enseignant', 'Surveillant'];
+
+    /** Roles that may manage users, settings, school years, staff, payroll and delete students. */
+    public const ADMIN_ROLES = ['Administrateur', 'Direction'];
+
+    /**
+     * Admin check. Safety valve: while no active user holds an admin role (e.g. an older database
+     * whose roles were never set), every active user keeps admin rights so nobody gets locked out.
+     */
+    public function isAdmin(): bool
+    {
+        if (in_array($this->role, self::ADMIN_ROLES, true)) return true;
+        return $this->noAdminExists ??= ! static::where('is_active', true)->whereIn('role', self::ADMIN_ROLES)->exists();
+    }
+
+    /** Per-request memo for isAdmin()'s safety-valve query. */
+    private ?bool $noAdminExists = null;
 }

@@ -258,8 +258,23 @@ class StudentController extends Controller
             if (!$payment->isCancelable()) {
                 continue;
             }
-            $payment->statut = 'Annulé';
-            $payment->save();
+            DB::transaction(function () use ($payment, $student) {
+                $payment->statut = 'Annulé';
+                $payment->save();
+                // Cash already received on this invoice is not lost: it becomes credit for the next invoice.
+                // (No new transaction: the cash is already counted once, on the cancelled invoice.)
+                $cash = round((float) $payment->transactions()->sum('montant'), 2);
+                if ($cash > 0) {
+                    Payment::create([
+                        'student_id' => $student->id, 'type' => 'Acompte',
+                        'montant' => $cash, 'paye' => $cash, 'full_amount' => $cash,
+                        'credit_in' => 0, 'credit_out' => $cash, 'estimated' => false,
+                        'periode' => $payment->periode, 'sessions' => null,
+                        'details' => ['source' => 'cancelled_invoice', 'payment_id' => $payment->id],
+                        'statut' => 'Soldé', 'school_year_id' => $payment->school_year_id,
+                    ]);
+                }
+            });
             $cancelled++;
         }
 
@@ -272,6 +287,11 @@ class StudentController extends Controller
 
     public function destroy(Student $student)
     {
+        // Deleting cascades to payments and their transactions, which would silently rewrite past revenue.
+        $hasMoney = PaymentTransaction::whereIn('payment_id', $student->payments()->select('id'))->exists();
+        if ($hasMoney) {
+            return back()->withErrors(['error' => __('Cet élève a des paiements enregistrés : il ne peut pas être supprimé. Changez son statut (Retiré, Abandonné...) à la place.')]);
+        }
         $student->delete();
         return redirect()->route('students.index')->with('success', __('Élève supprimé.'));
     }

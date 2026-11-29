@@ -9,7 +9,7 @@
 <div class="form-group"><label>{{ __('Adresse') }}</label><input class="form-input" style="width:100%" name="adresse" value="{{ old('adresse',$settings->adresse) }}"></div>
 <div class="form-row"><div class="form-group"><label>{{ __('Téléphone') }}</label><input class="form-input" style="width:100%" name="telephone" value="{{ old('telephone',$settings->telephone) }}"></div>
 <div class="form-group"><label>{{ __('Email') }}</label><input class="form-input" style="width:100%" type="email" name="email" value="{{ old('email',$settings->email) }}"></div></div>
-<div class="form-group"><label>{{ __('Logo (PNG/JPG/GIF/WebP/SVG — max 2Mo)') }}</label><input class="form-input" style="width:100%" type="file" name="logo" accept=".png,.jpg,.jpeg,.gif,.webp,.svg"></div>
+<div class="form-group"><label>{{ __('Logo (PNG/JPG/GIF/WebP — max 2Mo)') }}</label><input class="form-input" style="width:100%" type="file" name="logo" accept=".png,.jpg,.jpeg,.gif,.webp"></div>
 <div class="form-row"><div class="form-group"><label>{{ __('Couleur principale') }}</label><input class="form-input" style="width:100%" type="color" name="couleur_principale" id="c_gold" value="{{ $settings->couleur_principale }}"></div>
 <div class="form-group"><label>{{ __('Couleur barre latérale') }}</label><input class="form-input" style="width:100%" type="color" name="couleur_sidebar" id="c_side" value="{{ $settings->couleur_sidebar }}"></div></div>
 <div class="actions">
