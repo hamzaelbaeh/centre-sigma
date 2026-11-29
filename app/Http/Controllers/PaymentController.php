@@ -11,7 +11,6 @@ class PaymentController extends Controller
 {
     public function index(Request $request)
     {
-        \App\Services\SessionBilling::finalizeEstimates(); // months that already ended are recomputed from the real timetable
         $periode = $request->get('periode', now()->format('Y-m'));
         $q = Payment::with(['student.schoolClass'])->notCancelled();
         if ($periode) $q->where('periode', $periode);
@@ -41,16 +40,25 @@ class PaymentController extends Controller
             'mode' => 'nullable|string',
             'reference' => 'nullable|string',
         ]);
-        $montant = min((float)$data['montant'], $payment->restant);
-        PaymentTransaction::create([
-            'payment_id' => $payment->id,
-            'date' => $data['date'],
-            'montant' => $montant,
-            'mode' => $data['mode'] ?? 'Espèces',
-            'reference' => $data['reference'] ?? null,
-        ]);
-        $payment->paye = (float)$payment->paye + $montant;
-        $payment->refreshStatut();
+        // Row lock: a double click / two cashiers cannot both record against the same remaining amount.
+        $recorded = \Illuminate\Support\Facades\DB::transaction(function () use ($payment, $data) {
+            $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            $montant = round(min((float) $data['montant'], $fresh->restant), 2);
+            if ($fresh->statut === 'Annulé' || $montant <= 0) return false;
+            PaymentTransaction::create([
+                'payment_id' => $fresh->id,
+                'date' => $data['date'],
+                'montant' => $montant,
+                'mode' => $data['mode'] ?? 'Espèces',
+                'reference' => $data['reference'] ?? null,
+            ]);
+            $fresh->paye = (float) $fresh->paye + $montant;
+            $fresh->refreshStatut();
+            return true;
+        });
+        if (! $recorded) {
+            return back()->withErrors(['montant' => __('Cette facture est déjà soldée.')]);
+        }
         if ($payment->student) \App\Services\SessionBilling::checkAfterPayment($payment->student);
         return back()->with('success', __('Paiement encaissé.'));
     }
@@ -58,7 +66,13 @@ class PaymentController extends Controller
     public function generateMensualites(Request $request)
     {
         $periode = $request->get('periode', now()->format('Y-m'));
-        $created = \App\Services\PeriodBilling::generateMonth($periode);
+        abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $periode), 422);
+        // One generation per month at a time: a double click must not create the same invoices twice.
+        $created = \Illuminate\Support\Facades\Cache::lock('sigma-generate-'.$periode, 120)
+            ->get(fn () => \App\Services\PeriodBilling::generateMonth($periode));
+        if ($created === false) {
+            return back()->withErrors(['periode' => __('Génération déjà en cours, réessayez dans un instant.')]);
+        }
         return back()->with('success', __(':n mensualité(s) générée(s).', ['n' => $created]));
     }
 

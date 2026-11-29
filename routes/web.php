@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/locale/{lang}', [LocaleController::class, 'switch'])->name('locale.switch');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1'); // 5 attempts / minute / IP
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {
@@ -50,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::get('students/billing-preview', [StudentController::class, 'billingPreview'])->name('students.billing_preview');
     Route::get('students/{student}/receipt', [ReceiptController::class, 'show'])->name('students.receipt');
     Route::get('students/{student}/receipt/download', [ReceiptController::class, 'download'])->name('students.receipt.download');
-    Route::resource('students', StudentController::class);
+    Route::resource('students', StudentController::class)->except(['destroy']);
     Route::post('students/{student}/sessions', [StudentController::class, 'adjustSessions'])->name('students.sessions.adjust');
     Route::post('students/{student}/parents', [StudentController::class, 'attachParent'])->name('students.parents.store');
     Route::put('students/{student}/parents/{parent}', [StudentController::class, 'updateParent'])->name('students.parents.update');
@@ -85,15 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::get('fees', [FeeController::class, 'index'])->name('fees.index');
     Route::post('fees', [FeeController::class, 'store'])->name('fees.store');
 
-    Route::get('payroll-teachers', [TeacherPayrollController::class, 'index'])->name('payroll_teachers.index');
-    Route::post('payroll-teachers/generate', [TeacherPayrollController::class, 'generate'])->name('payroll_teachers.generate');
-    Route::post('payroll-teachers/{payroll}/pay', [TeacherPayrollController::class, 'pay'])->name('payroll_teachers.pay');
 
-    Route::resource('staff', StaffController::class)->except(['show']);
-    Route::get('staff-payroll', [StaffPayrollController::class, 'index'])->name('staff_payroll.index');
-    Route::post('staff-payroll/generate', [StaffPayrollController::class, 'generate'])->name('staff_payroll.generate');
-    Route::put('staff-payroll/{payroll}', [StaffPayrollController::class, 'update'])->name('staff_payroll.update');
-    Route::post('staff-payroll/{payroll}/pay', [StaffPayrollController::class, 'pay'])->name('staff_payroll.pay');
 
     Route::resource('expenses', ExpenseController::class)->except(['show']);
 
@@ -106,11 +98,6 @@ Route::middleware('auth')->group(function () {
     Route::post('trainings/{training}/enroll', [TrainingController::class, 'enroll'])->name('trainings.enroll');
     Route::put('training-participants/{participant}', [TrainingController::class, 'updateParticipant'])->name('trainings.participant');
 
-    Route::get('years', [YearController::class, 'index'])->name('years.index');
-    Route::post('years', [YearController::class, 'store'])->name('years.store');
-    Route::put('years/{year}', [YearController::class, 'update'])->name('years.update');
-    Route::post('years/{year}/activate', [YearController::class, 'activate'])->name('years.activate');
-    Route::delete('years/{year}', [YearController::class, 'destroy'])->name('years.destroy');
 
     Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::get('documents/print/{type}', [DocumentController::class, 'print'])->name('documents.print');
@@ -119,9 +106,31 @@ Route::middleware('auth')->group(function () {
     Route::get('reports/monthly-pdf/download', [MonthlyReportController::class, 'download'])->name('reports.monthly.download');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
 
-    Route::resource('users', UserController::class)->except(['show']);
 
-    Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
-    Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
-    Route::delete('settings/logo', [SettingController::class, 'deleteLogo'])->name('settings.logo');
+    // Admin only (User::ADMIN_ROLES): users, settings, school years, staff, payroll, deleting students.
+    Route::middleware("admin")->group(function () {
+        Route::delete("students/{student}", [StudentController::class, "destroy"])->name("students.destroy");
+
+        Route::get("payroll-teachers", [TeacherPayrollController::class, "index"])->name("payroll_teachers.index");
+        Route::post("payroll-teachers/generate", [TeacherPayrollController::class, "generate"])->name("payroll_teachers.generate");
+        Route::post("payroll-teachers/{payroll}/pay", [TeacherPayrollController::class, "pay"])->name("payroll_teachers.pay");
+
+        Route::resource("staff", StaffController::class)->except(["show"]);
+        Route::get("staff-payroll", [StaffPayrollController::class, "index"])->name("staff_payroll.index");
+        Route::post("staff-payroll/generate", [StaffPayrollController::class, "generate"])->name("staff_payroll.generate");
+        Route::put("staff-payroll/{payroll}", [StaffPayrollController::class, "update"])->name("staff_payroll.update");
+        Route::post("staff-payroll/{payroll}/pay", [StaffPayrollController::class, "pay"])->name("staff_payroll.pay");
+
+        Route::get("years", [YearController::class, "index"])->name("years.index");
+        Route::post("years", [YearController::class, "store"])->name("years.store");
+        Route::put("years/{year}", [YearController::class, "update"])->name("years.update");
+        Route::post("years/{year}/activate", [YearController::class, "activate"])->name("years.activate");
+        Route::delete("years/{year}", [YearController::class, "destroy"])->name("years.destroy");
+
+        Route::resource("users", UserController::class)->except(["show"]);
+
+        Route::get("settings", [SettingController::class, "index"])->name("settings.index");
+        Route::post("settings", [SettingController::class, "update"])->name("settings.update");
+        Route::delete("settings/logo", [SettingController::class, "deleteLogo"])->name("settings.logo");
+    });
 });

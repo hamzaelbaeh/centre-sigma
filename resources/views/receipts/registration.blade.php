@@ -91,6 +91,24 @@
     <tr><td class="l">رقم الولي</td><td class="v"><b dir="ltr">{{ $parent_id }}</b></td><td class="l">الولي / هاتفه</td><td class="v">{{ $parent?->full_name ?: '—' }} / <span dir="ltr">{{ $parent?->telephone ?: '—' }}</span></td></tr>
   </table>
 
+  @if($by_periods)
+  <div class="h4">تفصيل الفوترة (الشهر الأول) — {{ $pending ? 'القسم لم يبدأ بعد: لا توجد فاتورة، الأداء يبدأ مع انطلاق القسم' : 'نظام الفترات: الشهر مقسم إلى 6 فترات (1-5، 6-10، 11-15، 16-20، 21-25، 26-آخر الشهر)' }}</div>
+  <table class="bill">
+    <tr><th style="text-align:right">المادة</th><th>الواجب الشهري</th><th>عدد الفترات</th><th>ثمن الفترة</th><th>الفترات المحتسبة</th><th>الواجب هذا الشهر</th></tr>
+    @forelse($lines as $l)
+    <tr>
+      <td style="text-align:right">{{ $l['subject'] }}</td>
+      <td>{!! $M($l['monthly']) !!}</td>
+      <td>{{ $l['periods_month'] ?? 6 }}</td>
+      <td>{!! $M($l['period_price'] ?? 0) !!}</td>
+      <td><span dir="ltr">{{ $l['periods'] }} / {{ $l['periods_month'] ?? 6 }}</span></td>
+      <td><b>{!! $M($l['amount']) !!}</b></td>
+    </tr>
+    @empty
+    <tr><td colspan="6">—</td></tr>
+    @endforelse
+  </table>
+  @else
   <div class="h4">تفصيل الفوترة (الشهر الأول) — {{ $estimated ? 'تقدير عند التسجيل؛ الاحتساب النهائي في نهاية الشهر حسب الحصص المنجزة فعلياً' : 'محتسب حسب الحصص المنجزة فعلياً' }}</div>
   <table class="bill">
     <tr><th style="text-align:right">المادة</th><th>الواجب الشهري</th><th>حصص الشهر</th><th>ثمن الحصة</th><th>الحصص من التسجيل</th><th>{{ $estimated ? 'المستهلك (تقدير)' : 'المستهلك' }}</th></tr>
@@ -107,9 +125,14 @@
     <tr><td colspan="6">—</td></tr>
     @endforelse
   </table>
+  @endif
 
   <table class="sum" style="margin-top:1.5mm">
+    @if($by_periods)
+    <tr><td class="h">المبلغ المؤدى</td><td class="h">الواجب هذا الشهر</td><td class="h">الرصيد المرحّل</td><td class="h">واجب الشهر الموالي بعد خصم الرصيد</td></tr>
+    @else
     <tr><td class="h">الشهر الكامل المؤدى</td><td class="h">{{ $estimated ? 'المستهلك هذا الشهر (تقدير)' : 'المستهلك هذا الشهر' }}</td><td class="h">{{ $estimated ? 'الرصيد المرحّل (تقدير)' : 'الرصيد المرحّل' }}</td><td class="h">واجب الشهر الموالي بعد خصم الرصيد{{ $estimated ? ' (تقدير)' : '' }}</td></tr>
+    @endif
     <tr><td><b>{!! $M($cash) !!}</b></td><td><b>{!! $M($consumed) !!}</b></td><td><b>{!! $M($credit) !!}</b></td><td><b>{!! $M($next_due) !!}</b></td></tr>
   </table>
 
@@ -149,7 +172,11 @@
     <tr><td><span class="big">{!! $M($cash) !!}</span></td><td><b><span dir="ltr">{{ $date }}</span></b></td></tr>
   </table>
 
+  @if($by_periods)
+  <div class="note">{{ $pending ? 'القسم لم يبدأ بعد: لا يُطالب بأي أداء حتى انطلاقه.' : 'الشهر الأول يُحتسب من فترة التسجيل (أو انطلاق القسم) إلى آخر الشهر؛ الأشهر الموالية بالواجب الكامل.' }}</div>
+  @else
   <div class="note">المبلغ المؤدى سيُخصم منه ما استُهلك هذا الشهر، وفي الشهر الموالي تؤدون فقط الفرق لإكمال واجب الشهر.</div>
+  @endif
 
   <div class="h4">النظام الداخلي (ملخص)</div>
   <div class="rules" style="font-size:8.6pt">

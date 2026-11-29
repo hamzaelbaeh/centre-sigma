@@ -22,7 +22,7 @@ class SettingController extends Controller
             'adresse'=>'nullable|string',
             'telephone'=>'nullable|string',
             'email'=>'nullable|email',
-            'logo'=>'nullable|file|mimes:png,jpg,jpeg,gif,webp,svg|max:2048',
+            'logo'=>'nullable|file|mimes:png,jpg,jpeg,gif,webp|max:2048', // no SVG: it can carry scripts
             'couleur_principale'=>'nullable|string',
             'couleur_sidebar'=>'nullable|string',
         ]);

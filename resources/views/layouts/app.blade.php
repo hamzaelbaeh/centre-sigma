@@ -36,23 +36,24 @@
             ['route'=>'payments.index','label'=>__('Paiements élèves'),'match'=>'payments.*'],
             ['route'=>'payments.stats','label'=>'إحصائيات الأداء','match'=>'payments.stats'],
             ['route'=>'fees.index','label'=>__('Config. frais'),'match'=>'fees.*'],
-            ['route'=>'payroll_teachers.index','label'=>__('Paie enseignants'),'match'=>'payroll_teachers.*'],
-            ['route'=>'staff.index','label'=>__('Employés admin.'),'match'=>'staff.*'],
-            ['route'=>'staff_payroll.index','label'=>__('Paie employés'),'match'=>'staff_payroll.*'],
+            ['admin'=>true,'route'=>'payroll_teachers.index','label'=>__('Paie enseignants'),'match'=>'payroll_teachers.*'],
+            ['admin'=>true,'route'=>'staff.index','label'=>__('Employés admin.'),'match'=>'staff.*'],
+            ['admin'=>true,'route'=>'staff_payroll.index','label'=>__('Paie employés'),'match'=>'staff_payroll.*'],
             ['route'=>'expenses.index','label'=>__('Dépenses'),'match'=>'expenses.*'],
         ]],
         ['group' => __('GESTION'), 'items' => [
             ['route'=>'departures.index','label'=>__('Élèves sortants'),'match'=>'departures.*'],
             ['route'=>'trainings.index','label'=>__('Formations'),'match'=>'trainings.*'],
-            ['route'=>'years.index','label'=>__('Années scolaires'),'match'=>'years.*'],
+            ['admin'=>true,'route'=>'years.index','label'=>__('Années scolaires'),'match'=>'years.*'],
         ]],
         ['group' => __('SYSTÈME'), 'items' => [
             ['route'=>'documents.index','label'=>__('Documents'),'match'=>'documents.*'],
             ['route'=>'reports.index','label'=>__('Rapports'),'match'=>'reports.*'],
-            ['route'=>'users.index','label'=>__('Utilisateurs'),'match'=>'users.*'],
-            ['route'=>'settings.index','label'=>__('Paramètres'),'match'=>'settings.*'],
+            ['admin'=>true,'route'=>'users.index','label'=>__('Utilisateurs'),'match'=>'users.*'],
+            ['admin'=>true,'route'=>'settings.index','label'=>__('Paramètres'),'match'=>'settings.*'],
         ]],
     ];
+    $isAdmin = auth()->user()?->isAdmin() ?? false;
 @endphp
 <div class="app {{ app()->getLocale()==='ar' ? 'is-rtl' : '' }}">
     <aside class="sidebar{{ app()->getLocale()==='ar' ? ' is-rtl' : '' }}" id="sidebar">
@@ -76,6 +77,7 @@
                         <div class="nav-group-title">{{ $section['group'] }}</div>
                     @endif
                     @foreach($section['items'] as $item)
+                        @continue(!empty($item['admin']) && !$isAdmin)
                         <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['match']) ? 'active' : '' }}">
                             <span class="ico">•</span> {{ $item['label'] }}
                         </a>

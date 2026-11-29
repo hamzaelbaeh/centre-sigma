@@ -144,6 +144,12 @@
   "Couleur principale": "Couleur principale",
   "Couleur barre latérale": "Couleur barre latérale",
   "Logo (PNG/JPG/GIF/WebP/SVG — max 2Mo)": "Logo (PNG/JPG/GIF/WebP/SVG — max 2Mo)",
+  "Logo (PNG/JPG/GIF/WebP — max 2Mo)": "Logo (PNG/JPG/GIF/WebP — max 2Mo)",
+  "Accès réservé à l'administration.": "Accès réservé à l'administration.",
+  "Vous ne pouvez pas retirer vos propres droits d'administration ni désactiver votre compte.": "Vous ne pouvez pas retirer vos propres droits d'administration ni désactiver votre compte.",
+  "Cette facture est déjà soldée.": "Cette facture est déjà soldée.",
+  "Génération déjà en cours, réessayez dans un instant.": "Génération déjà en cours, réessayez dans un instant.",
+  "Cet élève a des paiements enregistrés : il ne peut pas être supprimé. Changez son statut (Retiré, Abandonné...) à la place.": "Cet élève a des paiements enregistrés : il ne peut pas être supprimé. Changez son statut (Retiré, Abandonné...) à la place.",
   "Supprimer Logo": "Supprimer Logo",
   "Avances": "Avances",
   "Primes": "Primes",
@@ -631,5 +637,10 @@
   "Aucun résultat": "Aucun résultat",
   "Confirmer le remplacement": "Confirmer le remplacement",
   "Enregistrer le parent": "Enregistrer le parent",
-  "Une erreur est survenue.": "Une erreur est survenue."
+  "Une erreur est survenue.": "Une erreur est survenue.",
+  "Matière du groupe": "Matière du groupe",
+  "à choisir (Modifier)": "à choisir (Modifier)",
+  "en cours (pas de date)": "en cours (pas de date)",
+  "Chaque groupe enseigne une seule matière. Les périodes de cette matière commencent à la date d'inscription de l'élève, ou à la date de début du groupe s'il n'a pas encore commencé.": "Chaque groupe enseigne une seule matière. Les périodes de cette matière commencent à la date d'inscription de l'élève, ou à la date de début du groupe s'il n'a pas encore commencé.",
+  "Facturation par périodes : date vide = groupe déjà en cours. Si la date est dans le futur, aucune facture avant cette date ; le mois de début est facturé à partir de la période de cette date (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin).": "Facturation par périodes : date vide = groupe déjà en cours. Si la date est dans le futur, aucune facture avant cette date ; le mois de début est facturé à partir de la période de cette date (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin)."
 }

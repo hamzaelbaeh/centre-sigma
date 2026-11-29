@@ -144,6 +144,12 @@
   "Couleur principale": "اللون الرئيسي",
   "Couleur barre latérale": "لون الشريط الجانبي",
   "Logo (PNG/JPG/GIF/WebP/SVG — max 2Mo)": "الشعار (PNG/JPG/GIF/WebP/SVG — حد أقصى 2 ميغابايت)",
+  "Logo (PNG/JPG/GIF/WebP — max 2Mo)": "الشعار (PNG/JPG/GIF/WebP — حد أقصى 2 ميغابايت)",
+  "Accès réservé à l'administration.": "هذه الصفحة خاصة بالإدارة.",
+  "Vous ne pouvez pas retirer vos propres droits d'administration ni désactiver votre compte.": "لا يمكنك إزالة صلاحيات الإدارة عن حسابك أو تعطيله.",
+  "Cette facture est déjà soldée.": "هذه الفاتورة مؤداة بالكامل.",
+  "Génération déjà en cours, réessayez dans un instant.": "التوليد جارٍ حالياً، أعد المحاولة بعد لحظات.",
+  "Cet élève a des paiements enregistrés : il ne peut pas être supprimé. Changez son statut (Retiré, Abandonné...) à la place.": "لهذا التلميذ أداءات مسجّلة، لذلك لا يمكن حذفه. غيّر حالته (منسحب، منقطع...) بدل الحذف.",
   "Supprimer Logo": "حذف الشعار",
   "Avances": "السلف",
   "Primes": "العلاوات",
@@ -631,5 +637,10 @@
   "Aucun résultat": "ما كاين حتى نتيجة",
   "Confirmer le remplacement": "تأكيد التبديل",
   "Enregistrer le parent": "حفظ",
-  "Une erreur est survenue.": "وقع خطأ."
+  "Une erreur est survenue.": "وقع خطأ.",
+  "Matière du groupe": "مادة القسم",
+  "à choisir (Modifier)": "لم تُحدَّد بعد (تعديل)",
+  "en cours (pas de date)": "جارٍ (بدون تاريخ)",
+  "Chaque groupe enseigne une seule matière. Les périodes de cette matière commencent à la date d'inscription de l'élève, ou à la date de début du groupe s'il n'a pas encore commencé.": "كل قسم يدرّس مادة واحدة فقط. تبدأ فترات هذه المادة من تاريخ تسجيل التلميذ، أو من تاريخ بداية القسم إذا لم يبدأ بعد.",
+  "Facturation par périodes : date vide = groupe déjà en cours. Si la date est dans le futur, aucune facture avant cette date ; le mois de début est facturé à partir de la période de cette date (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin).": "الفوترة بالفترات: تاريخ فارغ = القسم جارٍ. إذا كان التاريخ في المستقبل فلا فاتورة قبله؛ ويُفوتر شهر البداية ابتداءً من فترة هذا التاريخ (1-5، 6-10، 11-15، 16-20، 21-25، 26-آخر الشهر)."
 }

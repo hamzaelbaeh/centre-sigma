@@ -69,42 +69,86 @@ class PeriodBilling
     }
 
     /**
-     * Invoice lines for month $periode.
+     * For each subject, the class that teaches it among $classes (each class teaches ONE subject; a student is never in
+     * two classes of the same subject). Transition: a class whose subject was not chosen yet covers the subjects that no
+     * other class of the student teaches (the first such class given = the student's primary class).
+     * @param \Illuminate\Support\Collection<SchoolClass> $classes ordered, primary class first
+     * @return array<int, ?SchoolClass> subject_id => class (null = no class teaches it => not invoiced)
+     */
+    public static function subjectClasses($classes, array $subjectIds): array
+    {
+        $classes = collect($classes)->filter()->values();
+        $classes->each(fn ($c) => $c->loadMissing('subjects'));
+        $legacy = $classes->first(fn ($c) => $c->subjects->isEmpty());
+        $map = [];
+        foreach ($subjectIds as $id) {
+            $map[(int) $id] = $classes->first(fn ($c) => $c->subjects->contains('id', (int) $id)) ?? $legacy;
+        }
+        return $map;
+    }
+
+    /** Load classes by id keeping the given order (primary first). */
+    private static function classesInOrder(array $ids)
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) return collect();
+        $found = SchoolClass::with('subjects')->whereIn('id', $ids)->get()->keyBy('id');
+        return collect($ids)->map(fn ($id) => $found[$id] ?? null)->filter()->values();
+    }
+
+    /**
+     * Invoice lines for month $periode. Each subject is billed from ITS OWN start: the later of the student's
+     * registration date and the start date of the class teaching that subject (class without date = already running;
+     * subject taught by none of the student's classes = 0, not invoiced).
+     * @param int|array|null $classIds the student's class ids, primary first
      * @param array $subjects [subject_id => monthly prix]
      * @param CarbonInterface|null $inscription student's registration date (null = no constraint)
      * @return array{active:bool, start:?string, lines:array, total:float, full:float, periods:int, periode:string}
      */
-    public static function breakdown(?int $classId, array $subjects, string $periode, ?CarbonInterface $inscription = null): array
+    public static function breakdown(int|array|null $classIds, array $subjects, string $periode, ?CarbonInterface $inscription = null): array
     {
-        $class = $classId ? SchoolClass::find($classId) : null;
-        $start = self::billingStart($class, $inscription, $periode);
-        $periods = $start ? self::periodsFrom($start->day) : 0;
+        $classes = self::classesInOrder((array) $classIds);
+        $bySubject = self::subjectClasses($classes, array_keys($subjects));
         $models = Subject::whereIn('id', array_keys($subjects))->get()->keyBy('id');
         $lines = [];
-        $total = 0.0; $full = 0.0;
+        $total = 0.0; $full = 0.0; $starts = []; $maxPeriods = 0;
         foreach ($subjects as $id => $prix) {
             $sub = $models[$id] ?? null;
             if (!$sub) continue;
             $prix = (float) $prix;
+            $class = $bySubject[(int) $id] ?? null;
+            $start = self::billingStart($class, $inscription, $periode);
+            $periods = $start ? self::periodsFrom($start->day) : 0;
             $amount = self::amount($prix, $periods);
             $lines[] = [
                 'subject_id' => (int) $id, 'subject' => $sub->nom, 'monthly' => $prix,
                 'periods' => $periods, 'periods_month' => self::PERIODS,
                 'period_price' => round($prix / self::PERIODS, 2), 'amount' => $amount,
-                'from' => $start?->toDateString(), 'method' => 'periods',
+                'from' => $start?->toDateString(), 'class_id' => $class?->id, 'method' => 'periods',
             ];
+            if ($start) $starts[] = $start->toDateString();
+            $maxPeriods = max($maxPeriods, $periods);
             $total += $amount; $full += $prix;
         }
+        sort($starts);
+        $primary = $classes->first();
         return [
-            'active' => $start !== null, 'start' => $start?->toDateString(), 'class_start' => $class?->date_debut?->toDateString(),
-            'lines' => $lines, 'total' => round($total, 2), 'full' => round($full, 2), 'periods' => $periods, 'periode' => $periode,
+            'active' => (bool) $starts, 'start' => $starts[0] ?? null, 'class_start' => $primary?->date_debut?->toDateString(),
+            'lines' => $lines, 'total' => round($total, 2), 'full' => round($full, 2), 'periods' => $maxPeriods, 'periode' => $periode,
         ];
+    }
+
+    /** The student's class ids, primary class first. */
+    public static function studentClassIds(Student $student): array
+    {
+        $ids = $student->schoolClasses()->orderBy('classes.id')->pluck('classes.id')->all();
+        if ($student->class_id) $ids = array_merge([(int) $student->class_id], array_diff($ids, [(int) $student->class_id]));
+        return $ids;
     }
 
     public static function forStudent(Student $student, string $periode): array
     {
-        $student->loadMissing('schoolClass');
-        return self::breakdown($student->class_id, SessionBilling::studentSubjects($student), $periode, $student->date_inscription);
+        return self::breakdown(self::studentClassIds($student), SessionBilling::studentSubjects($student), $periode, $student->date_inscription);
     }
 
     /** Money split of an invoice: [paye, credit_out, credit_used] from amount owed, credit available and cash received. */
@@ -219,7 +263,8 @@ class PeriodBilling
     public static function generateForClass(SchoolClass $class): int
     {
         if (!$class->date_debut || $class->date_debut->gt(today())) return 0;
-        $students = self::billableStudents()->where('class_id', $class->id)->get();
+        $students = self::billableStudents()->where(fn ($q) => $q->where('class_id', $class->id)
+            ->orWhereHas('schoolClasses', fn ($c) => $c->where('classes.id', $class->id)))->get();
         return self::generateMonth(today()->format('Y-m'), $students);
     }
 }

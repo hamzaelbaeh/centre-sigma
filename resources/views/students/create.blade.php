@@ -304,8 +304,8 @@
   function load(){
     const p = new URLSearchParams(); let any = false;
     if (cls){
-      const picked = cls.multiple ? (Array.from(cls.selectedOptions).map(o => o.value)[0] || '') : cls.value;
-      if (picked) p.append('class_id', picked);
+      const picked = cls.multiple ? Array.from(cls.selectedOptions).map(o => o.value) : [cls.value];
+      picked.filter(Boolean).forEach(v => p.append('class_ids[]', v));
     }
     if (dateInp && dateInp.value) p.append('date', dateInp.value);
     if (sec){

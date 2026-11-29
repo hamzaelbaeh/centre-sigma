@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title',__('Détails classe'))
 @section('content')
-<div class="page-head"><div><h1>{{ $class->nom }}</h1><div class="sub">{{ $class->niveau }} · {{ __('Salle') }} {{ $class->room?->nom ?? ($class->salle ?: '—') }}</div></div>
+<div class="page-head"><div><h1>{{ $class->nom }}</h1><div class="sub">{{ $class->niveau }} · {{ __('Salle') }} {{ $class->room?->nom ?? ($class->salle ?: '—') }} · {{ __('Début') }} : @if($class->date_debut)<span dir="ltr">{{ $class->date_debut->format('d/m/Y') }}</span>@else{{ __('en cours (pas de date)') }}@endif</div></div>
 <div class="actions">
   <a class="btn btn-ghost" href="{{ route('classes.edit',$class) }}">{{ __('Modifier') }}</a>
   <a class="btn btn-ghost" href="{{ route('classes.index') }}">{{ __('Retour') }}</a>
