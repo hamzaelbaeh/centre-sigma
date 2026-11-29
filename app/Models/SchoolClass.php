@@ -45,6 +45,12 @@ class SchoolClass extends Model
     }
 
 
+    /** Period billing: the class is active (its students are invoiced) once its start date is set and reached. */
+    public function isActiveOn(\Carbon\CarbonInterface $date): bool
+    {
+        return $this->date_debut !== null && $this->date_debut->lte($date);
+    }
+
     /** Sync salle display string from the linked room name. */
     public function syncSalleFromRoom(?Room $room = null): void
     {

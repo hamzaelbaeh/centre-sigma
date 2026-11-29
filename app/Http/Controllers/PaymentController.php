@@ -11,7 +11,6 @@ class PaymentController extends Controller
 {
     public function index(Request $request)
     {
-        \App\Services\SessionBilling::finalizeEstimates(); // months that already ended are recomputed from the real timetable
         $periode = $request->get('periode', now()->format('Y-m'));
         $q = Payment::with(['student.schoolClass'])->notCancelled();
         if ($periode) $q->where('periode', $periode);

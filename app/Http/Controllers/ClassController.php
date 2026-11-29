@@ -7,6 +7,7 @@ use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Services\ClassNiveaux;
+use App\Services\PeriodBilling;
 use Illuminate\Http\Request;
 
 class ClassController extends Controller
@@ -37,6 +38,7 @@ class ClassController extends Controller
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
+            'date_debut' => 'nullable|date',
         ]);
         $data['school_year_id'] = SchoolYear::active()?->id;
         $data['salle'] = null;
@@ -49,7 +51,8 @@ class ClassController extends Controller
         $data['niveau'] = $niveaux ? ClassNiveaux::summarize($niveaux) : ($data['niveau'] ?? null);
         $class = SchoolClass::create($data);
         $class->syncLevels($niveaux);
-        return redirect()->route('classes.index')->with('success', __('Classe créée.'));
+        $n = PeriodBilling::generateForClass($class);
+        return redirect()->route('classes.index')->with('success', __('Classe créée.').($n ? ' '.__(':n mensualité(s) générée(s).', ['n' => $n]) : ''));
     }
 
     public function show(Request $request, SchoolClass $class)
@@ -122,6 +125,7 @@ class ClassController extends Controller
             'room_id' => 'nullable|exists:rooms,id',
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
+            'date_debut' => 'nullable|date',
         ]);
         if (!empty($data['room_id'])) {
             $room = Room::find($data['room_id']);
@@ -140,7 +144,9 @@ class ClassController extends Controller
         }
         $class->update($data);
         $class->syncLevels($niveaux);
-        return redirect()->route('classes.index')->with('success', __('Classe mise à jour.'));
+        // class started (date_debut set/changed and reached): create its students' missing invoices from the start month
+        $n = $class->wasChanged('date_debut') ? PeriodBilling::generateForClass($class->fresh()) : 0;
+        return redirect()->route('classes.index')->with('success', __('Classe mise à jour.').($n ? ' '.__(':n mensualité(s) générée(s).', ['n' => $n]) : ''));
     }
 
     public function destroy(SchoolClass $class)
