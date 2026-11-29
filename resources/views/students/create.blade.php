@@ -39,7 +39,16 @@
 </div>
 <div class="form-group">
   <label>{{ __('Classe') }} <span class="muted">({{ __('optionnel') }})</span></label>
-  <select class="form-select" style="width:100%" name="class_id"><option value="">—</option>@foreach($classes as $c)<option value="{{ $c->id }}" @selected(old('class_id', $student->class_id ?? '')==$c->id)>{{ $c->nom }}</option>@endforeach</select>
+  @php
+  $selectedClassIds = collect(old('class_ids', old('class_id') ? [old('class_id')] : []))->map(fn($id)=>(int)$id);
+@endphp
+<input type="hidden" name="class_ids_sync" value="1">
+<select class="form-select" style="width:100%;min-height:110px;color:#1e293b;background:#fff" name="class_ids[]" multiple>
+  @foreach($classes as $c)
+    <option value="{{ $c->id }}" @selected($selectedClassIds->contains((int)$c->id))>{{ $c->nom }}</option>
+  @endforeach
+</select>
+<div class="muted" style="margin-top:4px">{{ __('Vous pouvez choisir plusieurs classes.') }}</div>
   <div class="sub">{{ __('يتم توزيع التلاميذ على الأقسام يدوياً من صفحة الأقسام') }}</div>
 </div>
 <div class="form-row">
@@ -106,91 +115,218 @@
 
 @include('students.partials.subjects')
 
-<div class="form-group" id="initial-payment-section" style="margin-top:16px;padding-top:12px;border-top:1px solid #eee">
-  <label>{{ __('Paiement initial (mensualité)') }}</label>
-  <div class="sub" style="margin-bottom:8px">{{ __('Le parent paie le mois COMPLET à l\'inscription. Montant consommé = séances tenues de l\'inscription à la fin du mois × prix de la séance ; la différence est un crédit déduit du mois suivant.') }}</div>
-  <div id="billing-preview" class="sub" style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:none"></div>
-  <div class="form-row">
-    <div class="form-group">
-      <label>{{ __('Statut du paiement') }}</label>
-      <select class="form-select" style="width:100%" name="payment_statut" id="payment_statut">
-        <option value="Non payé" @selected(old('payment_statut','Non payé')==='Non payé')>{{ __('Non payé') }}</option>
-        <option value="Partiel" @selected(old('payment_statut')==='Partiel')>{{ __('Partiel') }}</option>
-        <option value="Soldé" @selected(old('payment_statut','Non payé')==='Soldé')>{{ __('Soldé') }}</option>
-      </select>
+<style>
+#initial-payment-section { margin-top:16px;padding:16px;border:1px solid #e2e8f0;border-radius:14px;background:#fff; }
+#initial-payment-section > .sec-title { font-weight:800;font-size:16px;margin-bottom:6px; }
+#initial-payment-section .pay-help { color:#64748b;font-size:13px;margin-bottom:12px;line-height:1.55; }
+#initial-payment-section .pay-due { padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:14px; }
+#initial-payment-section .pay-due .lbl { color:#64748b;font-size:13px; }
+#initial-payment-section .pay-due .big { font-size:28px;font-weight:800;color:#0f172a;direction:ltr;unicode-bidi:isolate;margin:2px 0 8px; }
+#initial-payment-section .pay-split { display:flex;gap:12px;flex-wrap:wrap;margin-top:4px; }
+#initial-payment-section .pay-split > div { flex:1; min-width:140px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; }
+#initial-payment-section .pay-due .num { font-size:18px;font-weight:800;direction:ltr;unicode-bidi:isolate;margin-top:2px; }
+#initial-payment-section .pay-due .num.due { color:#b91c1c; }
+#initial-payment-section .pay-due .num.credit { color:#166534; }
+#initial-payment-section .pay-due .lines { color:#475569;font-size:13px;margin-top:8px; }
+#initial-payment-section .pay-choices { display:flex;gap:8px;flex-wrap:wrap; }
+#initial-payment-section .pay-choice {
+  flex:1; min-width:130px; text-align:center; padding:12px 8px;
+  border:2px solid #e2e8f0; border-radius:12px; background:#fff;
+  cursor:pointer; font-weight:800; font-size:15px; color:#334155;
+}
+#initial-payment-section .pay-choice[data-on="1"] { border-color:#d97706; background:#fffbeb; color:#92400e; }
+#initial-payment-section .pay-extra { display:none; margin-top:14px; }
+#initial-payment-section.is-cash .pay-extra { display:block; }
+#initial-payment-section .pay-note { display:none; color:#166534; background:#ecfdf5; border:1px solid #86efac; padding:8px 10px; border-radius:8px; margin:0 0 10px; font-size:13px; }
+#initial-payment-section.is-cash .pay-note { display:block; }
+#initial-payment-section .pay-warn { color:#b45309; background:#fffbeb; border:1px solid #fde68a; padding:8px 10px; border-radius:8px; margin:0 0 10px; font-size:13px; display:none; }
+#initial-payment-section .pay-remain { display:none; margin-top:6px; color:#b45309; font-weight:700; font-size:13px; }
+#initial-payment-section .pay-status-badge { display:inline-block; margin-top:8px; padding:4px 10px; border-radius:999px; font-weight:800; font-size:13px; background:#f1f5f9; color:#334155; }
+#initial-payment-section .pay-status-badge.is-full { background:#dcfce7; color:#166534; }
+#initial-payment-section .pay-status-badge.is-part { background:#ffedd5; color:#9a3412; }
+#initial-payment-section .pay-status-badge.is-none { background:#f1f5f9; color:#64748b; }
+</style>
+<div id="initial-payment-section">
+  <div class="sec-title">{{ __('Paiement à l\'inscription') }}</div>
+  <div class="pay-help">{{ __('À l\'inscription on encaisse le montant mensuel complet des matières. La facture du mois est calculée par périodes (1-5, 6-10, 11-15, 16-20, 21-25, 26-fin) ; la différence reste un crédit pour le mois suivant.') }}</div>
+  <div class="pay-warn" id="pay-inactive">{{ __('Aucune facture pour l\'instant (pas de groupe, ou le groupe n\'a pas commencé). Le paiement sera tout de même enregistré comme crédit.') }}</div>
+  <div class="pay-due" id="pay-due-box">
+    <div class="lbl">{{ __('Montant mensuel') }}</div>
+    <div class="big" id="pay-full-big">—</div>
+    <div class="pay-split">
+      <div>
+        <div class="lbl">{{ __('À payer ce mois (périodes)') }}</div>
+        <div class="num due" id="pay-due-big">—</div>
+      </div>
+      <div>
+        <div class="lbl">{{ __('Crédit pour le mois suivant') }}</div>
+        <div class="num credit" id="pay-credit-big">—</div>
+      </div>
     </div>
-    <div class="form-group" id="payment-paye-group">
-      <label>{{ __('Montant payé (DH)') }} <span class="muted">({{ __('mois complet') }})</span></label>
-      <input class="form-input" style="width:100%" type="number" step="0.01" min="0" name="payment_paye" id="payment_paye" value="{{ old('payment_paye') }}">
-      <div class="sub">{{ __('Total mensuel estimé') }} : <span id="payment-total-hint">0,00</span> DH</div>
+    <div class="lines" id="pay-lines">{{ __('Cochez des matières pour voir le calcul.') }}</div>
+  </div>
+  <input type="hidden" name="payment_statut" id="payment_statut" value="{{ old('payment_statut', 'Soldé') }}">
+  <input type="hidden" id="payment_due_value" value="0">
+  <input type="hidden" id="payment_full_value" value="0">
+  <div class="pay-choices" role="group" aria-label="{{ __('Statut du paiement') }}">
+    <button type="button" class="pay-choice" data-val="Soldé" id="ch-full">{{ __('Paiement complet') }}</button>
+    <button type="button" class="pay-choice" data-val="Non payé" id="ch-none">{{ __('Non payé') }}</button>
+    <button type="button" class="pay-choice" data-val="Partiel" id="ch-part">{{ __('Partiel') }}</button>
+  </div>
+  <div class="pay-note">{{ __('Ce montant sera enregistré comme paiement (crédit) et appliqué aux factures.') }}</div>
+  <div class="pay-extra" id="pay-extra">
+    <div class="form-row">
+      <div class="form-group">
+        <label>{{ __('Montant payé (DH)') }} <span class="req" id="paye-req">*</span></label>
+        <input class="form-input" style="width:100%" type="number" step="0.01" min="0" name="payment_paye" id="payment_paye" value="{{ old('payment_paye') }}">
+        <div class="pay-remain" id="pay-remain"></div>
+      </div>
+      <div class="form-group">
+        <label>{{ __('Mode de paiement') }}</label>
+        <select class="form-select" style="width:100%" name="payment_mode" id="payment_mode">
+          @foreach(['Espèces'=>'نقداً','Virement'=>'تحويل','Chèque'=>'شيك','Carte'=>'بطاقة'] as $m=>$ar)
+            <option value="{{ $m }}" @selected(old('payment_mode','Espèces')===$m)>{{ __($m) }}</option>
+          @endforeach
+        </select>
+      </div>
     </div>
   </div>
 </div>
-<script>
-(function(){
-  const statut = document.getElementById('payment_statut');
-  const paye = document.getElementById('payment_paye');
-  const group = document.getElementById('payment-paye-group');
-  function syncPaye(){
-    if (!statut || !paye) return;
-    if (statut.value === 'Non payé') {
-      paye.value = '';
-      paye.required = false;
-      if (group) group.style.opacity = '0.5';
-    } else if (statut.value === 'Soldé') {
-      const hint = document.getElementById('payment-total-hint');
-      // parse localized number roughly
-      const raw = (hint && hint.textContent || '0').replace(/\s/g,'').replace(',','.');
-      const total = parseFloat(raw) || 0;
-      paye.value = total.toFixed(2);
-      paye.required = false;
-      if (group) group.style.opacity = '1';
-    } else {
-      paye.required = true;
-      if (group) group.style.opacity = '1';
-    }
-  }
-  if (statut) statut.addEventListener('change', syncPaye);
-  syncPaye();
-})();
-</script>
 
-<button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button>
+<button class="btn btn-gold" type="submit" style="margin-top:14px">{{ __('Enregistrer') }}</button>
 </form>
 @unless(isset($student))
 <script>
 (function(){
-  const box = document.getElementById('billing-preview');
+  const box = document.getElementById('initial-payment-section');
+  const statut = document.getElementById('payment_statut');
+  const paye = document.getElementById('payment_paye');
+  const dueVal = document.getElementById('payment_due_value');
+  const fullVal = document.getElementById('payment_full_value');
+  const inactive = document.getElementById('pay-inactive');
   const sec = document.getElementById('student-subjects-section');
-  const cls = document.querySelector('select[name=class_id]');
+  const cls = document.querySelector('select[name="class_ids[]"]') || document.querySelector('select[name=class_id]');
   const dateInp = document.querySelector('input[name=date_inscription]');
-  if (!box || !sec) return;
+  const choices = box ? [...box.querySelectorAll('.pay-choice')] : [];
   const fmt = n => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:false}) + ' DH';
-  const L = {full:@json(__('Mois complet payé')), consumed:@json(__('Consommé ce mois (estimation)')), credit:@json(__('Crédit reporté (estimation)')), next:@json(__('À payer le mois 2 (estimation)')), pick:@json(__('Cochez des matières pour voir le calcul.')), est:@json(__('estimation')), note:@json(__('Estimation selon l\'emploi du temps ; le calcul final se fait à la fin du mois selon les séances réellement tenues.'))};
-  let t;
+  const L = {
+    pick:@json(__('Cochez des matières pour voir le calcul.')),
+    periods:@json(__('périodes')),
+    remain:@json(__('Reste : :amount')),
+    unpaid:@json(__('Non payé')),
+    full:@json(__('Paiement complet')),
+    part:@json(__('Partiel')),
+  };
+  let lastAutoFull = '';
+
+  function fullAmount(){
+    return parseFloat(fullVal.value || '0') || 0;
+  }
+  function typedAmount(){
+    if (!paye || paye.value === '') return 0;
+    return parseFloat(paye.value) || 0;
+  }
+  function updateRemain(){
+    const el = document.getElementById('pay-remain');
+    if (!el) return;
+    if (!statut || statut.value !== 'Partiel'){
+      el.style.display = 'none';
+      el.textContent = '';
+      return;
+    }
+    const full = fullAmount();
+    const paid = typedAmount();
+    const left = Math.max(0, Math.round((full - paid) * 100) / 100);
+    el.textContent = L.remain.replace(':amount', fmt(left));
+    el.style.display = 'block';
+  }
+  function syncPayeField(force){
+    if (!paye || !statut) return;
+    paye.readOnly = false;
+    const amt = fullAmount();
+    if (statut.value === 'Non payé'){
+      paye.value = '';
+      paye.required = false;
+      paye.min = '0';
+    } else {
+      paye.required = true;
+      paye.min = '0.01';
+      if (force || paye.value === '' || paye.value === lastAutoFull){
+        paye.value = amt ? amt.toFixed(2) : '';
+        lastAutoFull = paye.value;
+      }
+    }
+    if (box) box.classList.toggle('is-cash', statut.value !== 'Non payé');
+    updateRemain();
+  }
+  function setChoice(val, fill){
+    if (!statut) return;
+    statut.value = val;
+    choices.forEach(b => b.setAttribute('data-on', b.dataset.val === val ? '1' : '0'));
+    syncPayeField(fill !== false);
+  }
+  function applyPreview(d, any){
+    const dueEl = document.getElementById('pay-due-big');
+    const fullEl = document.getElementById('pay-full-big');
+    const creditEl = document.getElementById('pay-credit-big');
+    const linesEl = document.getElementById('pay-lines');
+    if (!any){
+      dueEl.textContent = '—';
+      fullEl.textContent = '—';
+      creditEl.textContent = '—';
+      linesEl.textContent = L.pick;
+      dueVal.value = '0';
+      fullVal.value = '0';
+      if (inactive) inactive.style.display = 'none';
+      syncPayeField(false);
+      return;
+    }
+    const active = !!(d && d.active && Number(d.total) > 0);
+    const due = d ? Number(d.total || 0) : 0;
+    const full = d ? Number(d.full || 0) : 0;
+    const credit = Math.max(0, Math.round((full - due) * 100) / 100);
+    let lines = '';
+    if (d && d.lines){
+      d.lines.forEach(l => {
+        lines += '<div>' + l.subject + ': ' + fmt(l.monthly) + ' × ' + l.periods + '/' + l.periods_month + ' ' + L.periods + ' = ' + fmt(l.amount) + '</div>';
+      });
+    }
+    fullEl.textContent = fmt(full);
+    dueEl.textContent = fmt(due);
+    creditEl.textContent = fmt(credit);
+    linesEl.innerHTML = lines || L.pick;
+    dueVal.value = due.toFixed(2);
+    fullVal.value = full.toFixed(2);
+    if (inactive) inactive.style.display = active ? 'none' : 'block';
+    syncPayeField(false);
+  }
+  let timer;
   function load(){
     const p = new URLSearchParams(); let any = false;
-    if (cls && cls.value) p.append('class_id', cls.value);
+    if (cls){
+      const picked = cls.multiple ? (Array.from(cls.selectedOptions).map(o => o.value)[0] || '') : cls.value;
+      if (picked) p.append('class_id', picked);
+    }
     if (dateInp && dateInp.value) p.append('date', dateInp.value);
-    sec.querySelectorAll('.subject-enroll-row').forEach(r => {
-      const c = r.querySelector('.subject-check'), i = r.querySelector('.subject-prix');
-      if (c && c.checked) { any = true; p.append('subjects['+c.value+']', i.value || 0); }
-    });
-    if (!any) { box.innerHTML = L.pick; box.style.display = 'block'; return; }
-    fetch('{{ route('students.billing_preview') }}?' + p.toString(), {headers:{'Accept':'application/json'}}).then(r => r.json()).then(d => {
-      let h = '';
-      d.lines.forEach(l => {
-        h += '<div>' + l.subject + ': ' + l.sessions + '/' + l.sessions_month + ' × ' + fmt(l.session_price) + ' = ' + fmt(l.amount) + (l.source !== 'actual' ? ' <span style="color:#b45309">(' + L.est + ')</span>' : '') + '</div>';
+    if (sec){
+      sec.querySelectorAll('.subject-enroll-row').forEach(r => {
+        const c = r.querySelector('.subject-check'), i = r.querySelector('.subject-prix');
+        if (c && c.checked){ any = true; p.append('subjects['+c.value+']', i.value || 0); }
       });
-      const credit = Math.max(0, d.full - d.total);
-      h += '<hr style="border:0;border-top:1px solid #e2e8f0;margin:6px 0"><strong>' + L.full + ': ' + fmt(d.full) + ' · ' + L.consumed + ': ' + fmt(d.total) + ' · ' + L.credit + ': ' + fmt(credit) + ' · ' + L.next + ': ' + fmt(Math.max(0, d.full - credit)) + '</strong><div class="muted" style="margin-top:4px">' + L.note + '</div>';
-      box.innerHTML = h; box.style.display = 'block';
-    });
+    }
+    if (!any){ applyPreview(null, false); return; }
+    fetch('{{ route('students.billing_preview') }}?' + p.toString(), {headers:{'Accept':'application/json'}})
+      .then(r => r.json())
+      .then(d => applyPreview(d, true))
+      .catch(() => applyPreview(null, any));
   }
-  function q(){ clearTimeout(t); t = setTimeout(load, 300); }
-  sec.addEventListener('change', q); sec.addEventListener('input', q);
+  function q(){ clearTimeout(timer); timer = setTimeout(load, 300); }
+  choices.forEach(b => b.addEventListener('click', () => setChoice(b.dataset.val)));
+  if (sec){ sec.addEventListener('change', q); sec.addEventListener('input', q); }
   if (cls) cls.addEventListener('change', q);
   if (dateInp) dateInp.addEventListener('change', q);
+  if (paye) paye.addEventListener('input', updateRemain);
+  setChoice(statut && statut.value ? statut.value : 'Soldé', false);
   q();
 })();
 </script>

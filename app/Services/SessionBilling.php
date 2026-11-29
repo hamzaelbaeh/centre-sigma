@@ -33,6 +33,16 @@ class SessionBilling
         $start = Carbon::createFromFormat('Y-m-d', $periode.'-01')->startOfDay();
         $end = $start->copy()->endOfMonth()->startOfDay();
         $from = $from && $from->gt($start) ? $from->copy()->startOfDay() : $start;
+        if ($classId) {
+            $classStart = \App\Models\SchoolClass::where('id', $classId)->value('date_debut');
+            if ($classStart) {
+                $cs = \Carbon\Carbon::parse($classStart)->startOfDay();
+                if ($cs->gt($from)) $from = $cs;
+            }
+        }
+        if ($from->gt($end)) {
+            return ['lines' => [], 'total' => 0.0, 'full' => 0.0, 'sessions' => 0, 'periode' => $periode];
+        }
         $models = Subject::whereIn('id', array_keys($subjects))->get()->keyBy('id');
         $lines = [];
         $total = 0.0; $full = 0.0; $sessions = 0;

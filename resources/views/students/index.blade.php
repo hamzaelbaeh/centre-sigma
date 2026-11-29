@@ -25,7 +25,7 @@
  <td>{{ $st->matricule }}</td>
  <td><strong>{{ $st->full_name }}</strong></td>
  <td>{{ optional($st->date_naissance)->format('d/m/Y') }}</td>
- <td>{{ $st->schoolClass?->nom }}</td>
+ <td>{{ $st->schoolClasses->pluck("nom")->join("، ") ?: ($st->schoolClass?->nom ?: "—") }}</td>
  <td>{{ $st->telephone }}</td>
  <td>{{ optional($st->date_inscription)->format('d/m/Y') }}</td>
  <td><span class="badge {{ $st->statut==='Actif'?'badge-green':'badge-gray' }}">{{ __($st->statut) }}</span></td>

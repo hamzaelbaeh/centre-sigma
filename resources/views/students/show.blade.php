@@ -17,7 +17,7 @@
 <div class="grid grid-2">
 <div class="card">
  <p><strong>{{ __('Niveau scolaire:') }}</strong> {{ $student->niveau_scolaire ? __($student->niveau_scolaire) : '—' }}</p>
- <p><strong>{{ __('Classe:') }}</strong> {{ $student->schoolClass?->nom ?: '—' }}</p>
+ <p><strong>{{ __('Classe:') }}</strong> {{ $student->schoolClasses->pluck('nom')->join('، ') ?: ($student->schoolClass?->nom ?: '—') }}</p>
  <p><strong>{{ __('Naissance:') }}</strong> {{ optional($student->date_naissance)->format('d/m/Y') }} — {{ $student->lieu_naissance }}</p>
  <p><strong>{{ __('Sexe:') }}</strong> {{ $student->sexe }} · <strong>{{ __('CIN:') }}</strong> {{ $student->cin }}</p>
  <p><strong>{{ __('Tél:') }}</strong> {{ $student->telephone }} · <strong>{{ __('Email:') }}</strong> {{ $student->email }}</p>
@@ -79,7 +79,7 @@
 
 <div class="card" style="margin-top:14px">
  <h3>{{ __('Séances du mois — correction manuelle') }} ({{ \App\Services\MonthlyReport::monthLabel($periode) }})</h3>
- <p class="muted" style="margin-bottom:10px">{{ __('Séances comptées du début du mois (ou de l\'inscription) jusqu\'à aujourd\'hui. Corrigez le nombre si le système s\'est trompé : la facturation utilise le nombre corrigé jusqu\'à aujourd\'hui, puis ajoute automatiquement les séances suivantes selon l\'emploi du temps.') }}</p>
+ <p class="muted" style="margin-bottom:10px">{{ __('Séances comptées du début du mois (ou de l\'inscription) jusqu\'à aujourd\'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.') }}</p>
  <table class="data"><thead><tr><th>{{ __('Matière') }}</th><th>{{ __('Compté par le système') }}</th><th>{{ __('Nombre retenu') }}</th><th>{{ __('Corriger') }}</th></tr></thead><tbody>
  @forelse($sessionRows as $r)
  <tr>
@@ -111,6 +111,12 @@
 
 <div class="card" style="margin-top:14px">
  <h3>{{ __('Factures non payées') }}</h3>
+ @if(($availableCredit ?? 0) > 0)
+  <p style="margin:0 0 10px;padding:8px 10px;background:#ecfdf5;border:1px solid #86efac;border-radius:8px;color:#166534;font-weight:600">
+    {{ __('Crédit disponible') }} : <span class="ltr-num">{{ number_format($availableCredit, 2, ',', ' ') }} DH</span>
+    <span class="muted" style="font-weight:500"> — {{ __('Il sera déduit des prochaines factures.') }}</span>
+  </p>
+ @endif
  <p class="muted" style="margin-bottom:10px">{{ __('Annuler une ou plusieurs factures (restant > 0). Les factures annulées n’apparaissent plus comme dues.') }}</p>
  @if($unpaidPayments->isEmpty())
   <p class="muted">{{ __('Aucune facture non payée.') }}</p>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceSheetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\DashboardController;
@@ -51,6 +52,9 @@ Route::middleware('auth')->group(function () {
     Route::get('students/{student}/receipt/download', [ReceiptController::class, 'download'])->name('students.receipt.download');
     Route::resource('students', StudentController::class);
     Route::post('students/{student}/sessions', [StudentController::class, 'adjustSessions'])->name('students.sessions.adjust');
+    Route::post('students/{student}/parents', [StudentController::class, 'attachParent'])->name('students.parents.store');
+    Route::put('students/{student}/parents/{parent}', [StudentController::class, 'updateParent'])->name('students.parents.update');
+    Route::post('students/{student}/parents/replace', [StudentController::class, 'replaceParent'])->name('students.parents.replace');
     Route::post('students/{student}/withdraw', [StudentController::class, 'withdraw'])->name('students.withdraw');
     Route::post('students/{student}/statut', [StudentController::class, 'updateStatut'])->name('students.statut');
     Route::post('students/{student}/payments/cancel', [StudentController::class, 'cancelPayments'])->name('students.payments.cancel');
@@ -59,6 +63,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('parents', ParentController::class)->except(['show']);
     Route::resource('classes', ClassController::class);
     Route::post('classes/{class}/students', [ClassController::class, 'syncStudents'])->name('classes.students.sync');
+    Route::get('classes/{class}/attendance-sheet', [AttendanceSheetController::class, 'download'])->name('classes.attendance_sheet');
     Route::resource('teachers', TeacherController::class)->except(['show']);
     Route::resource('subjects', SubjectController::class)->except(['show']);
 
