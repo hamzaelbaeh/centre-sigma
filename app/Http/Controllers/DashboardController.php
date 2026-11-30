@@ -318,7 +318,9 @@ class DashboardController extends Controller
         if ($s->date_inscription && $s->date_inscription->gt($date)) return false;
         if (in_array($s->statut, self::LEFT, true)) {
             $left = $s->retire_at ?? $s->updated_at;
-            return $left && $left->gt($date);
+            // A student who left today no longer counts today (compare with the current time, not midnight).
+            $ref = $date->isToday() ? now() : $date;
+            return $left && $left->gt($ref);
         }
         return true;
     }
