@@ -74,6 +74,16 @@
  <tr><td colspan="5" class="muted">{{ __('Aucun') }}</td></tr>
  @endforelse
  </tbody></table>
+ <details style="margin-top:10px">
+  <summary style="cursor:pointer;font-weight:700">{{ __('Enregistrer une avance (crédit)') }}</summary>
+  <p class="muted" style="margin:6px 0">{{ __('Argent reçu en plus des factures : il est gardé comme crédit et déduit automatiquement des prochaines factures.') }}</p>
+  <form method="POST" action="{{ route('students.advance', $student) }}" class="form-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">@csrf
+   <div class="form-group"><label>{{ __('Date') }}</label><input class="form-input" type="date" name="date" value="{{ now()->toDateString() }}" required></div>
+   <div class="form-group"><label>{{ __('Montant (DH)') }}</label><input class="form-input" type="number" name="montant" step="0.01" min="0.01" required></div>
+   <div class="form-group"><label>{{ __('Mode de paiement') }}</label><select class="form-select" name="mode"><option>Espèces</option><option>Virement</option><option>Chèque</option><option>Carte</option></select></div>
+   <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button>
+  </form>
+ </details>
 </div>
 </div>
 
