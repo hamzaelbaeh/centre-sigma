@@ -41,6 +41,9 @@ class DashboardController extends Controller
     ];
     /** Level groups shown under each cycle card (headcounts exclude Suspendu*). */
     public const CYCLE_GROUPS = [
+        'maternelle' => [
+            ['label' => 'الروض', 'levels' => ['Maternelle']],
+        ],
         'primaire' => [
             ['label' => '1-2-3 ابتدائي', 'levels' => ['1ère année primaire', '2ème année primaire', '3ème année primaire']],
             ['label' => '4-5-6 ابتدائي', 'levels' => ['4ème année primaire', '5ème année primaire', '6ème année primaire']],

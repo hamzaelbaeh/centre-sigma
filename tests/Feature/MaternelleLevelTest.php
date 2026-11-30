@@ -19,6 +19,8 @@ class MaternelleLevelTest extends TestCase
         $this->get(route('students.create'))->assertOk()->assertSee('Maternelle', false);
         $this->get(route('students.edit', $s))->assertOk();
         $this->get(route('classes.create'))->assertOk()->assertSee('Maternelle', false);
-        $this->get(route('dashboard'))->assertOk();
+        $q = \App\Models\Subject::create(['nom' => 'القرآن الكريم', 'code' => 'CORAN', 'prix' => 70]);
+        $s->subjects()->sync([$q->id => ['prix' => 70]]);
+        $this->get(route('dashboard'))->assertOk()->assertSee('الروض')->assertSee('القرآن');
     }
 }
