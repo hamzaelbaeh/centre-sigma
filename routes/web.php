@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/withdraw', [StudentController::class, 'withdraw'])->name('students.withdraw');
     Route::post('students/{student}/statut', [StudentController::class, 'updateStatut'])->name('students.statut');
     Route::post('students/{student}/payments/cancel', [StudentController::class, 'cancelPayments'])->name('students.payments.cancel');
+    Route::post('students/{student}/advance', [StudentController::class, 'recordAdvance'])->name('students.advance');
     Route::get('parents/search', [ParentController::class, 'search'])->name('parents.search');
     Route::get('parents/{parent}/children', [ParentController::class, 'children'])->name('parents.children');
     Route::resource('parents', ParentController::class)->except(['show']);

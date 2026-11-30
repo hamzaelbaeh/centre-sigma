@@ -238,6 +238,18 @@ class StudentController extends Controller
         return back()->with('success', __('Statut élève mis à jour.'));
     }
 
+    /** Money received beyond the invoices: kept as credit (Acompte) and deducted from the next invoices. */
+    public function recordAdvance(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'date' => 'required|date',
+            'montant' => 'required|numeric|min:0.01',
+            'mode' => 'nullable|in:Espèces,Virement,Chèque,Carte',
+        ]);
+        PeriodBilling::recordAdvance($student, (float) $data['montant'], $data['mode'] ?? 'Espèces', $data['date']);
+        return back()->with('success', __('Avance enregistrée.'));
+    }
+
     public function cancelPayments(Request $request, Student $student)
     {
         $data = $request->validate([
