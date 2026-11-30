@@ -9,6 +9,7 @@ class Student extends Model
 {
     /** Stable stored values for academic level (translated in lang files). */
     public const NIVEAUX_SCOLAIRES = [
+        'Maternelle',
         '1ère année primaire',
         '2ème année primaire',
         '3ème année primaire',

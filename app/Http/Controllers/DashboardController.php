@@ -27,6 +27,7 @@ class DashboardController extends Controller
     public const DAYS_FR = [1=>'Lundi',2=>'Mardi',3=>'Mercredi',4=>'Jeudi',5=>'Vendredi',6=>'Samedi',7=>'Dimanche'];
     public const LEFT = ['Retiré','Abandonné','Transféré','Exclu','Diplômé'];
     public const CYCLES = [
+        'maternelle' => ['label'=>'الروض','color'=>'#be185d'],
         'primaire' => ['label'=>'الابتدائي','color'=>'#2563eb'],
         'college'  => ['label'=>'الإعدادي','color'=>'#0f766e'],
         'lycee'    => ['label'=>'الثانوي','color'=>'#b45309'],
@@ -36,7 +37,7 @@ class DashboardController extends Controller
         '1ère année primaire'=>'الأول ابتدائي','2ème année primaire'=>'الثاني ابتدائي','3ème année primaire'=>'الثالث ابتدائي',
         '4ème année primaire'=>'الرابع ابتدائي','5ème année primaire'=>'الخامس ابتدائي','6ème année primaire'=>'السادس ابتدائي',
         '1ère année collège'=>'الأولى إعدادي','2ème année collège'=>'الثانية إعدادي','3ème année collège'=>'الثالثة إعدادي',
-        'Tronc commun'=>'الجذع المشترك','1ère bac'=>'الأولى باك','2ème bac'=>'الثانية باك','Non scolarisé'=>'غير متمدرس',
+        'Tronc commun'=>'الجذع المشترك','1ère bac'=>'الأولى باك','2ème bac'=>'الثانية باك','Non scolarisé'=>'غير متمدرس','Maternelle'=>'الروض',
     ];
     /** Level groups shown under each cycle card (headcounts exclude Suspendu*). */
     public const CYCLE_GROUPS = [
@@ -64,6 +65,7 @@ class DashboardController extends Controller
     {
         $n = (string) $n;
         if ($n === '') return 'other';
+        if ($n === 'Maternelle') return 'maternelle';
         if (str_contains($n, 'primaire')) return 'primaire';
         if (str_contains($n, 'collège') || str_contains($n, 'college')) return 'college';
         if (str_contains($n, 'bac') || str_contains($n, 'Tronc')) return 'lycee';
@@ -170,7 +172,7 @@ class DashboardController extends Controller
         $cycles = [];
         foreach (self::CYCLES as $key => $meta) {
             $c = $cur['cycles'][$key] ?? null;
-            if ($key === 'other' && (!$c || $c['students'] === 0)) continue;
+            if (in_array($key, ['other', 'maternelle'], true) && (!$c || $c['students'] === 0)) continue;
             $c = $c ?: ['students'=>0,'due'=>0,'paid'=>0,'levels'=>[],'subjects'=>[]];
             $levels = [];
             foreach (Student::NIVEAUX_SCOLAIRES as $lv) {
