@@ -16,6 +16,7 @@ class ClassNiveaux
     {
         $all = self::all();
         return [
+            'Maternelle' => ['Maternelle'],
             'Primaire' => array_values(array_filter($all, fn ($n) => str_contains($n, 'primaire'))),
             'Collège' => array_values(array_filter($all, fn ($n) => str_contains($n, 'collège'))),
             'Lycée' => ['Tronc commun', '1ère bac', '2ème bac'],
@@ -86,6 +87,7 @@ class ClassNiveaux
     public static function categoryLevels(?string $niveau): array
     {
         return match (trim((string) $niveau)) {
+            'Maternelle' => ['Maternelle'],
             'Primaire' => array_values(array_filter(self::all(), fn ($n) => str_contains($n, 'primaire'))),
             'Collège' => array_values(array_filter(self::all(), fn ($n) => str_contains($n, 'collège'))),
             'Lycée' => ['Tronc commun', '1ère bac', '2ème bac'],

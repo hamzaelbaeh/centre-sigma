@@ -1,6 +1,7 @@
 @php
   $selectedNiveaux = collect(old('niveaux', $selectedNiveaux ?? []))->map(fn ($n) => (string) $n)->all();
   $groupTitles = [
+    'Maternelle' => __('Maternelle'),
     'Primaire' => __('Primaire'),
     'Collège' => __('Collège'),
     'Lycée' => __('Lycée / Baccalauréat'),
