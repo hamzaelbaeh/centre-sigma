@@ -78,6 +78,30 @@
   <button class="btn btn-ghost" type="submit">{{ __('Recalculer la facture du mois') }}</button>
   <span class="muted" style="font-size:12px">{{ __('Après un changement de matières ou de classe (ex. matière retirée).') }}</span>
  </form>
+ @php $priceOverrides = \App\Services\Discounts::overrides($student); @endphp
+ <details style="margin-top:10px" @if($priceOverrides->isNotEmpty()) open @endif>
+  <summary style="cursor:pointer;font-weight:700">{{ __('Réduction (nouveau prix d’une matière)') }}</summary>
+  <p class="muted" style="margin:6px 0">{{ __('Les factures n’affichent que le nouveau prix.') }}</p>
+  <form method="POST" action="{{ route('students.discounts.store', $student) }}" class="form-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">@csrf
+   <div class="form-group"><label>{{ __('Matière') }}</label><select class="form-select" name="subject_id" required>
+    @foreach($student->subjects as $sub)<option value="{{ $sub->id }}">{{ $sub->nom }} ({{ number_format((float) ($sub->pivot->prix ?? $sub->prix), 2, ',', ' ') }} DH)</option>@endforeach
+   </select></div>
+   <div class="form-group"><label>{{ __('Nouveau prix mensuel (DH)') }}</label><input class="form-input" type="number" name="prix" step="0.01" min="0" required></div>
+   <div class="form-group"><label>{{ __('Durée') }}</label><select class="form-select" name="scope" onchange="this.form.periode.disabled=this.value!=='month'">
+    <option value="permanent">{{ __('Permanent') }}</option><option value="month">{{ __('Un seul mois') }}</option></select></div>
+   <div class="form-group"><label>{{ __('Mois') }}</label><input class="form-input" type="month" name="periode" value="{{ now()->format('Y-m') }}" disabled></div>
+   <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="rebill" value="1"> {{ __('Appliquer aussi à la facture de ce mois') }}</label>
+   <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button>
+  </form>
+  @if($priceOverrides->isNotEmpty())
+  <table class="data" style="margin-top:8px"><thead><tr><th>{{ __('Matière') }}</th><th>{{ __('Mois') }}</th><th>{{ __('Prix') }}</th><th></th></tr></thead><tbody>
+   @foreach($priceOverrides as $o)
+   <tr><td>{{ $o->subject?->nom }}</td><td>{{ $o->periode }}</td><td>{{ number_format((float) $o->prix, 2, ',', ' ') }} DH</td>
+    <td><form method="POST" action="{{ route('students.discounts.destroy', [$student, $o]) }}">@csrf @method('DELETE')<button class="btn btn-sm btn-ghost" type="submit">{{ __('Supprimer') }}</button></form></td></tr>
+   @endforeach
+  </tbody></table>
+  @endif
+ </details>
  <details style="margin-top:10px">
   <summary style="cursor:pointer;font-weight:700">{{ __('Enregistrer une avance (crédit)') }}</summary>
   <p class="muted" style="margin:6px 0">{{ __('Argent reçu en plus des factures : il est gardé comme crédit et déduit automatiquement des prochaines factures.') }}</p>

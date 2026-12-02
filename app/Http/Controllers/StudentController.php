@@ -250,6 +250,45 @@ class StudentController extends Controller
         return back()->with('success', __('Avance enregistrée.'));
     }
 
+    /**
+     * Discount = a new monthly price for one subject: permanent (changes the student's subject price)
+     * or for one month only. Optionally re-bills the current month right away.
+     */
+    public function storeDiscount(Request $request, Student $student)
+    {
+        $student->loadMissing('subjects');
+        $data = $request->validate([
+            'subject_id' => ['required', 'integer', \Illuminate\Validation\Rule::in($student->subjects->pluck('id')->all())],
+            'prix' => 'required|numeric|min:0',
+            'scope' => 'required|in:permanent,month',
+            'periode' => 'nullable|required_if:scope,month|date_format:Y-m',
+            'rebill' => 'nullable|boolean',
+        ]);
+        if ($data['scope'] === 'permanent') {
+            $student->subjects()->updateExistingPivot($data['subject_id'], ['prix' => round((float) $data['prix'], 2)]);
+        } else {
+            \App\Services\Discounts::setMonthPrice($student, (int) $data['subject_id'], $data['periode'], (float) $data['prix']);
+        }
+        $msg = __('Prix mis à jour.');
+        if (!empty($data['rebill'])) {
+            $r = PeriodBilling::rebillMonth($student->fresh(), now()->format('Y-m'));
+            if ($r['changed']) {
+                $msg .= ' '.__('Facture du mois recalculée : :old → :new DH.', [
+                    'old' => $r['old'] === null ? '—' : number_format($r['old'], 2, ',', ' '),
+                    'new' => number_format($r['new'], 2, ',', ' '),
+                ]);
+            }
+        }
+        return back()->with('success', $msg);
+    }
+
+    public function destroyDiscount(Student $student, \App\Models\StudentPriceOverride $override)
+    {
+        abort_unless($override->student_id === $student->id, 404);
+        $override->delete();
+        return back()->with('success', __('Prix du mois supprimé.'));
+    }
+
     /** Recalculate this month's invoice from the student's current subjects/classes (e.g. a subject dropped). */
     public function rebillMonth(Student $student)
     {

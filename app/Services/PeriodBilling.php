@@ -153,7 +153,8 @@ class PeriodBilling
 
     public static function forStudent(Student $student, string $periode): array
     {
-        return self::breakdown(self::studentClassIds($student), SessionBilling::studentSubjects($student), $periode, $student->date_inscription);
+        $subjects = Discounts::apply($student, $periode, SessionBilling::studentSubjects($student));
+        return self::breakdown(self::studentClassIds($student), $subjects, $periode, $student->date_inscription);
     }
 
     /** Money split of an invoice: [paye, credit_out, credit_used] from amount owed, credit available and cash received. */

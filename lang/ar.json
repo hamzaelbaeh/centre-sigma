@@ -1,4 +1,12 @@
 {
+  "Réduction (nouveau prix d’une matière)": "تخفيض (ثمن جديد لمادة)",
+  "Les factures n’affichent que le nouveau prix.": "الفواتير تُظهر الثمن الجديد فقط.",
+  "Nouveau prix mensuel (DH)": "الثمن الشهري الجديد (درهم)",
+  "Permanent": "دائم",
+  "Un seul mois": "شهر واحد",
+  "Appliquer aussi à la facture de ce mois": "تطبيقه أيضًا على فاتورة هذا الشهر",
+  "Prix mis à jour.": "تم تحديث الثمن.",
+  "Prix du mois supprimé.": "تم حذف ثمن الشهر.",
   "Recalculer la facture du mois": "إعادة حساب فاتورة هذا الشهر",
   "Après un changement de matières ou de classe (ex. matière retirée).": "بعد تغيير المواد أو القسم (مثلًا حذف مادة).",
   "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.": "إعادة حساب فاتورة هذا الشهر حسب المواد والأقسام الحالية؟ ستُلغى الفاتورة القديمة ويُحفظ المبلغ المؤدّى رصيدًا للتلميذ.",

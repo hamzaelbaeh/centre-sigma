@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/payments/cancel', [StudentController::class, 'cancelPayments'])->name('students.payments.cancel');
     Route::post('students/{student}/advance', [StudentController::class, 'recordAdvance'])->name('students.advance');
     Route::post('students/{student}/rebill', [StudentController::class, 'rebillMonth'])->name('students.rebill');
+    Route::post('students/{student}/discounts', [StudentController::class, 'storeDiscount'])->name('students.discounts.store');
+    Route::delete('students/{student}/discounts/{override}', [StudentController::class, 'destroyDiscount'])->name('students.discounts.destroy');
     Route::get('parents/search', [ParentController::class, 'search'])->name('parents.search');
     Route::get('parents/{parent}/children', [ParentController::class, 'children'])->name('parents.children');
     Route::resource('parents', ParentController::class)->except(['show']);
