@@ -1,4 +1,12 @@
 {
+  "Réduction (nouveau prix d’une matière)": "Réduction (nouveau prix d’une matière) / تخفيض",
+  "Les factures n’affichent que le nouveau prix.": "Les factures n’affichent que le nouveau prix.",
+  "Nouveau prix mensuel (DH)": "Nouveau prix mensuel (DH)",
+  "Permanent": "Permanent",
+  "Un seul mois": "Un seul mois",
+  "Appliquer aussi à la facture de ce mois": "Appliquer aussi à la facture de ce mois",
+  "Prix mis à jour.": "Prix mis à jour.",
+  "Prix du mois supprimé.": "Prix du mois supprimé.",
   "Recalculer la facture du mois": "Recalculer la facture du mois / إعادة حساب فاتورة الشهر",
   "Après un changement de matières ou de classe (ex. matière retirée).": "Après un changement de matières ou de classe (ex. matière retirée).",
   "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.": "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.",
