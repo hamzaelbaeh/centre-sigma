@@ -74,6 +74,10 @@
  <tr><td colspan="5" class="muted">{{ __('Aucun') }}</td></tr>
  @endforelse
  </tbody></table>
+ <form method="POST" action="{{ route('students.rebill', $student) }}" style="margin-top:10px" onsubmit="return confirm(@json(__('Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.')));">@csrf
+  <button class="btn btn-ghost" type="submit">{{ __('Recalculer la facture du mois') }}</button>
+  <span class="muted" style="font-size:12px">{{ __('Après un changement de matières ou de classe (ex. matière retirée).') }}</span>
+ </form>
  <details style="margin-top:10px">
   <summary style="cursor:pointer;font-weight:700">{{ __('Enregistrer une avance (crédit)') }}</summary>
   <p class="muted" style="margin:6px 0">{{ __('Argent reçu en plus des factures : il est gardé comme crédit et déduit automatiquement des prochaines factures.') }}</p>

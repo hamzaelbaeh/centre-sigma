@@ -250,6 +250,19 @@ class StudentController extends Controller
         return back()->with('success', __('Avance enregistrée.'));
     }
 
+    /** Recalculate this month's invoice from the student's current subjects/classes (e.g. a subject dropped). */
+    public function rebillMonth(Student $student)
+    {
+        $r = PeriodBilling::rebillMonth($student, now()->format('Y-m'));
+        if (!$r['changed']) {
+            return back()->with('success', __('La facture du mois est déjà à jour.'));
+        }
+        return back()->with('success', __('Facture du mois recalculée : :old → :new DH.', [
+            'old' => $r['old'] === null ? '—' : number_format($r['old'], 2, ',', ' '),
+            'new' => number_format($r['new'], 2, ',', ' '),
+        ]));
+    }
+
     public function cancelPayments(Request $request, Student $student)
     {
         $data = $request->validate([

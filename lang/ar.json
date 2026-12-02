@@ -1,4 +1,9 @@
 {
+  "Recalculer la facture du mois": "إعادة حساب فاتورة هذا الشهر",
+  "Après un changement de matières ou de classe (ex. matière retirée).": "بعد تغيير المواد أو القسم (مثلًا حذف مادة).",
+  "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.": "إعادة حساب فاتورة هذا الشهر حسب المواد والأقسام الحالية؟ ستُلغى الفاتورة القديمة ويُحفظ المبلغ المؤدّى رصيدًا للتلميذ.",
+  "La facture du mois est déjà à jour.": "فاتورة هذا الشهر محيّنة، لا يوجد تغيير.",
+  "Facture du mois recalculée : :old → :new DH.": "أُعيد حساب فاتورة الشهر: :old ← :new درهم.",
   "Tableau de bord": "لوحة القيادة",
   "SCOLAIRE": "الدراسة",
   "FINANCES": "المالية",
