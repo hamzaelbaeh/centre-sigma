@@ -18,7 +18,7 @@
 <h3>{{ __('Grille') }}</h3>
 <table class="tt-grid"><thead><tr><th>{{ __('HEURE') }}</th>@foreach($jours as $j)<th>{{ $j }}</th>@endforeach</tr></thead>
 <tbody>
-@php $hours = ['13:30','14:30','15:30','16:30','17:45']; @endphp
+@php $hours = collect(['13:30','14:30','15:30','16:30','17:45'])->merge($slots->map(fn ($s) => substr((string) $s->debut, 0, 5)))->unique()->sort()->values()->all(); @endphp
 @foreach($hours as $h)
 <tr><th>{{ $h }}</th>
 @foreach($jours as $j)
