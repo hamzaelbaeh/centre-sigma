@@ -146,6 +146,8 @@
  @endif
 </div>
 
+@include('students.partials.manage')
+
 <form id="student-edit-form" class="card" method="POST" action="{{ route('students.update', $student) }}" enctype="multipart/form-data">@csrf @method('PUT')
 
 <div class="form-row">
