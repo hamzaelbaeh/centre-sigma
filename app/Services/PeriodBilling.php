@@ -236,6 +236,45 @@ class PeriodBilling
         return $payment;
     }
 
+    /**
+     * Re-bill month $periode for a student after a change of subjects/classes (on request only).
+     * The current invoice is cancelled; cash already received on it becomes credit (Acompte, no new transaction)
+     * and credit it used is released; a new invoice is then created from the current subjects (credit deducted).
+     * @return array{changed:bool, old:?float, new:?float}
+     */
+    public static function rebillMonth(Student $student, string $periode): array
+    {
+        $old = Payment::where('student_id', $student->id)->where('type', 'Mensualité')
+            ->where('periode', $periode)->where('statut', '!=', 'Annulé')->latest('id')->first();
+        $b = self::forStudent($student, $periode);
+        $newTotal = $b['active'] ? round((float) $b['total'], 2) : 0.0;
+        if ($old && abs((float) $old->montant - $newTotal) < 0.005) {
+            return ['changed' => false, 'old' => (float) $old->montant, 'new' => $newTotal];
+        }
+        if (!$old && $newTotal <= 0) {
+            return ['changed' => false, 'old' => null, 'new' => 0.0];
+        }
+        $new = \Illuminate\Support\Facades\DB::transaction(function () use ($student, $periode, $old) {
+            if ($old) {
+                $old->statut = 'Annulé';
+                $old->save();
+                $cash = round((float) $old->transactions()->sum('montant'), 2);
+                if ($cash > 0) {
+                    Payment::create([
+                        'student_id' => $student->id, 'type' => 'Acompte',
+                        'montant' => $cash, 'paye' => $cash, 'full_amount' => $cash,
+                        'credit_in' => 0, 'credit_out' => $cash, 'estimated' => false,
+                        'periode' => $periode, 'sessions' => null,
+                        'details' => ['source' => 'rebill', 'payment_id' => $old->id],
+                        'statut' => 'Soldé', 'school_year_id' => $old->school_year_id,
+                    ]);
+                }
+            }
+            return self::createInvoice($student->fresh(), $periode, 0, $old?->school_year_id);
+        });
+        return ['changed' => true, 'old' => $old ? (float) $old->montant : null, 'new' => $new ? (float) $new->montant : 0.0];
+    }
+
     /** Students that can be invoiced (suspended "Suspendu"/withdrawn/etc. are never invoiced). */
     private static function billableStudents()
     {

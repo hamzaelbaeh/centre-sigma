@@ -1,4 +1,9 @@
 {
+  "Recalculer la facture du mois": "Recalculer la facture du mois / إعادة حساب فاتورة الشهر",
+  "Après un changement de matières ou de classe (ex. matière retirée).": "Après un changement de matières ou de classe (ex. matière retirée).",
+  "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.": "Recalculer la facture de ce mois selon les matières et classes actuelles ? L’ancienne facture sera annulée et l’argent déjà payé gardé comme crédit.",
+  "La facture du mois est déjà à jour.": "La facture du mois est déjà à jour.",
+  "Facture du mois recalculée : :old → :new DH.": "Facture du mois recalculée : :old → :new DH.",
   "Tableau de bord": "Tableau de bord",
   "SCOLAIRE": "SCOLAIRE",
   "FINANCES": "FINANCES",
