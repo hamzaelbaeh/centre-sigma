@@ -50,6 +50,6 @@ class RebillMonthTest extends TestCase
         // nothing changed => no new invoice
         $this->post(route('students.rebill', $s));
         $this->assertSame(1, Payment::where('student_id', $s->id)->where('type', 'Mensualité')->where('periode', '2026-12')->where('statut', '!=', 'Annulé')->count());
-        $this->get(route('students.show', $s))->assertOk()->assertSee(route('students.rebill', $s), false);
+        $this->get(route('students.edit', $s))->assertOk()->assertSee(route('students.rebill', $s), false);
     }
 }

@@ -16,7 +16,7 @@ class StudentAdvanceTest extends TestCase
     {
         $u = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
         $s = Student::create(['nom' => 'M', 'prenom' => 'A', 'statut' => 'Actif', 'date_inscription' => '2026-11-09']);
-        $this->actingAs($u)->get(route('students.show', $s))->assertOk()->assertSee(route('students.advance', $s), false);
+        $this->actingAs($u)->get(route('students.edit', $s))->assertOk()->assertSee(route('students.advance', $s), false);
         $this->post(route('students.advance', $s), ['date' => '2026-11-30', 'montant' => 86.67, 'mode' => 'Espèces'])
             ->assertSessionHasNoErrors()->assertRedirect();
         $p = Payment::where('student_id', $s->id)->where('type', 'Acompte')->first();

@@ -34,7 +34,7 @@ class StudentDiscountTest extends TestCase
         [$u, $s, $fr, $tr] = $this->setup2();
         $inv = PeriodBilling::createInvoice($s, '2026-12');
         $this->assertEquals(300, (float) $inv->montant);
-        $this->actingAs($u)->get(route('students.show', $s))->assertOk()->assertSee(route('students.discounts.store', $s), false);
+        $this->actingAs($u)->get(route('students.edit', $s))->assertOk()->assertSee(route('students.discounts.store', $s), false);
         $this->post(route('students.discounts.store', $s), ['subject_id' => $fr->id, 'prix' => 100, 'scope' => 'month', 'periode' => '2026-12', 'rebill' => 1])
             ->assertSessionHasNoErrors();
         $this->assertSame('Annulé', $inv->fresh()->statut);

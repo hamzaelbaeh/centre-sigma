@@ -182,7 +182,10 @@ class StudentController extends Controller
             ->sortByDesc('periode')
             ->values();
         $availableCredit = SessionBilling::availableCredit($student);
-        return view('students.edit', compact('student','subjects','unpaidPayments','availableCredit'));
+        $periode = today()->format('Y-m');
+        $sessionRows = $student->subjects->map(fn ($sub) => ['subject' => $sub] + SessionBilling::countUpTo($student, $sub, $periode, today()));
+        $adjustments = \App\Models\SessionAdjustment::with(['subject', 'user'])->where('student_id', $student->id)->orderByDesc('id')->limit(30)->get();
+        return view('students.edit', compact('student','subjects','unpaidPayments','availableCredit','periode','sessionRows','adjustments'));
     }
 
     public function update(Request $request, Student $student)
