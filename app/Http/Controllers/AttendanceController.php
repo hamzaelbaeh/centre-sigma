@@ -18,7 +18,7 @@ class AttendanceController extends Controller
         $subjectId = $request->get('subject_id');
 
         $students = $classId
-            ? Student::where('class_id', $classId)->whereIn('statut',['Actif', \App\Services\SessionBilling::SUSPENDED])->orderBy('nom')->get()
+            ? Student::with('parents')->where('class_id', $classId)->whereIn('statut',['Actif', \App\Services\SessionBilling::SUSPENDED])->orderBy('nom')->get()
             : collect();
 
         $existing = Attendance::whereDate('date', $date)
@@ -33,7 +33,8 @@ class AttendanceController extends Controller
             'retard' => Attendance::where('date','>=',$monthStart)->where('status','retard')->count(),
         ];
 
-        return view('attendance.index', compact('classes','subjects','students','existing','classId','date','subjectId','monthStats'));
+        $waSent = \App\Services\WhatsApp::lastAbsence($existing->where('status', 'absent')->pluck('id'));
+        return view('attendance.index', compact('classes','subjects','students','existing','classId','date','subjectId','monthStats','waSent'));
     }
 
     public function store(Request $request)
@@ -74,12 +75,13 @@ class AttendanceController extends Controller
 
     public function absences(Request $request)
     {
-        $absences = Attendance::with(['student.schoolClass','subject'])
+        $absences = Attendance::with(['student.schoolClass','student.parents','subject'])
             ->where('status','absent')
             ->when($request->class_id, fn($q) => $q->where('class_id', $request->class_id))
             ->orderByDesc('date')
             ->paginate(50);
         $classes = SchoolClass::orderBy('nom')->get();
-        return view('attendance.absences', compact('absences','classes'));
+        $waSent = \App\Services\WhatsApp::lastAbsence($absences->pluck('id'));
+        return view('attendance.absences', compact('absences','classes','waSent'));
     }
 }

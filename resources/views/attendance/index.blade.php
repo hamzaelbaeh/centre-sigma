@@ -14,7 +14,7 @@
 <form method="POST" action="{{ route('attendance.store') }}">@csrf
 <input type="hidden" name="class_id" value="{{ $classId }}"><input type="hidden" name="date" value="{{ $date }}"><input type="hidden" name="subject_id" value="{{ $subjectId }}">
 <div class="table-wrap"><table class="data">
-<thead><tr><th>{{ __('ÉLÈVE') }}</th><th>{{ __('PRÉSENT') }}</th><th>{{ __('ABSENT') }}</th><th>{{ __('RETARD') }}</th><th>{{ __('JUSTIFIÉ') }}</th><th>{{ __('MOTIF') }}</th></tr></thead>
+<thead><tr><th>{{ __('ÉLÈVE') }}</th><th>{{ __('PRÉSENT') }}</th><th>{{ __('ABSENT') }}</th><th>{{ __('RETARD') }}</th><th>{{ __('JUSTIFIÉ') }}</th><th>{{ __('MOTIF') }}</th><th>{{ __('PRÉVENIR LES PARENTS') }}</th></tr></thead>
 <tbody>
 @foreach($students as $st)
 @php $ex=$existing->get($st->id); $susp=$st->statut==='Suspendu temporairement'; $stt=$ex->status ?? ($susp?'absent':'present'); @endphp
@@ -25,6 +25,7 @@
 <td><input type="radio" name="records[{{ $st->id }}][status]" value="retard" @checked($stt==='retard') @disabled($susp)></td>
 <td><input type="checkbox" name="records[{{ $st->id }}][justifie]" value="1" @checked($ex->justifie ?? false)></td>
 <td><input class="form-input" name="records[{{ $st->id }}][motif]" value="{{ $ex->motif ?? '' }}"></td>
+<td>@if($ex && $ex->status==='absent')@php $ex->setRelation('student', $st); @endphp @include('partials.wa', \App\Services\WhatsApp::absenceButtons($ex) + ['sent' => $waSent[$ex->id] ?? null])@endif</td>
 </tr>
 @endforeach
 </tbody></table></div>

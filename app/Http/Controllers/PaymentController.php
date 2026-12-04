@@ -103,10 +103,11 @@ class PaymentController extends Controller
 
     public function impayes()
     {
-        $payments = Payment::with(['student.schoolClass'])
+        $payments = Payment::with(['student.schoolClass', 'student.parents'])
             ->activeDue()
             ->orderByRaw('(montant-paye) desc')
             ->get();
-        return view('payments.impayes', compact('payments'));
+        $waSent = \App\Services\WhatsApp::lastUnpaid($payments->pluck('student_id'));
+        return view('payments.impayes', compact('payments', 'waSent'));
     }
 }
