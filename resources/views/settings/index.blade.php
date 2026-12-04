@@ -33,6 +33,17 @@
 @endif
 </div>
 </div>
+@php $waT = \App\Services\WhatsApp::templates(); @endphp
+<form class="card" method="POST" action="{{ route('settings.whatsapp') }}" style="margin-top:16px">@csrf
+<h3>{{ __('Messages WhatsApp aux parents') }}</h3>
+<p class="muted" style="margin:4px 0 12px">{{ __('Mots remplacés automatiquement') }} : <span dir="rtl">{المركز} {التلميذ} {المبلغ} {الشهر} {التاريخ} {المادة}</span> — <span dir="ltr">{centre} {eleve} {montant} {mois} {date} {matiere}</span>. {{ __("Laissez un message vide pour revenir au texte d'origine.") }}</p>
+<div class="grid grid-2">
+@foreach(['unpaid_ar' => __('Rappel de paiement — darija'), 'unpaid_fr' => __('Rappel de paiement — français'), 'absence_ar' => __('Absence — darija'), 'absence_fr' => __('Absence — français')] as $k => $lbl)
+<div class="form-group"><label>{{ $lbl }}</label><textarea class="form-input" style="width:100%;min-height:130px" name="{{ $k }}" dir="{{ str_ends_with($k, '_ar') ? 'rtl' : 'ltr' }}">{{ old($k, $waT[$k]) }}</textarea></div>
+@endforeach
+</div>
+<div class="actions"><button class="btn btn-gold" type="submit">{{ __('Enregistrer les messages') }}</button></div>
+</form>
 @endsection
 @push('scripts')
 <script src="{{ asset('js/settings.js') }}"></script>

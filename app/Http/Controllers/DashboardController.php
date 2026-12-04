@@ -307,9 +307,11 @@ class DashboardController extends Controller
 
         $todayLabel = self::DAYS_AR[$today->dayOfWeekIso].' '.$today->format('d').' '.self::MONTHS[(int) $today->month].' '.$today->year;
 
+        $waSent = \App\Services\WhatsApp::lastUnpaid(array_map(fn ($u) => $u['student']->id, $unpaid));
+
         return view('dashboard.index', compact(
             'p', 'selectedMonth', 'label', 'prevLabel', 'start', 'end', 'year', 'kpi', 'kpiPrev', 'cycles', 'chart', 'subjectRows', 'donut',
-            'unpaid', 'todaySlots', 'nextDay', 'newStudents', 'alerts', 'months', 'todayLabel', 'curPer'
+            'unpaid', 'todaySlots', 'nextDay', 'newStudents', 'alerts', 'months', 'todayLabel', 'curPer', 'waSent'
         ));
     }
 

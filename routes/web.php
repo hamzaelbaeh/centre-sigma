@@ -26,6 +26,7 @@ use App\Http\Controllers\TeacherPayrollController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WhatsAppController;
 use App\Http\Controllers\YearController;
 use Illuminate\Support\Facades\Route;
 
@@ -78,6 +79,8 @@ Route::middleware('auth')->group(function () {
     Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
     Route::get('attendance/absences', [AttendanceController::class, 'absences'])->name('attendance.absences');
+    Route::get('whatsapp/unpaid/{student}/{lang}', [WhatsAppController::class, 'unpaid'])->name('whatsapp.unpaid');
+    Route::get('whatsapp/absence/{attendance}/{lang}', [WhatsAppController::class, 'absence'])->name('whatsapp.absence');
 
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::post('payments/{payment}/encaisser', [PaymentController::class, 'encaisser'])->name('payments.encaisser');
@@ -136,5 +139,6 @@ Route::middleware('auth')->group(function () {
         Route::get("settings", [SettingController::class, "index"])->name("settings.index");
         Route::post("settings", [SettingController::class, "update"])->name("settings.update");
         Route::delete("settings/logo", [SettingController::class, "deleteLogo"])->name("settings.logo");
+        Route::post("settings/whatsapp", [WhatsAppController::class, "saveTemplates"])->name("settings.whatsapp");
     });
 });

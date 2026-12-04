@@ -202,7 +202,7 @@
           <td class="red num">{{ $f($u['rest']) }}</td>
           <td class="num">{{ $u['phone'] ?: '—' }}</td>
           <td style="white-space:nowrap">
-            @if($u['wa'])<a class="btnx wa" target="_blank" rel="noopener" href="{{ $u['wa'] }}">واتساب</a>@endif
+            @include('partials.wa', \App\Services\WhatsApp::unpaidButtons($u['student']) + ['sent' => $waSent[$u['student']->id] ?? null])
             <a class="btnx pay" href="{{ $u['payUrl'] }}">تسجيل الأداء</a>
           </td>
         </tr>

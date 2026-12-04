@@ -43,6 +43,9 @@
  <h3>{{ __('Parents / Tuteurs') }}</h3>
  <ul>@forelse($student->parents as $p)<li><strong class="ltr-num">{{ $p->numero_pad }}-<a href="#" class="js-children" data-url="{{ route('parents.children',$p) }}" title="{{ __('Voir la liste des élèves') }}">{{ $p->children_count }}</a></strong> · {{ $p->full_name }} — {{ $p->telephone }}</li>@empty<li class="muted">{{ __('Aucun') }}</li>@endforelse</ul>
  <h3>{{ __('Paiements') }}</h3>
+ @if(($waDue ?? 0) > 0)
+ <p style="margin:0 0 8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="color:#991b1b">{{ __('Reste à payer') }} : <span class="ltr-num">{{ number_format($waDue, 2, ',', ' ') }} DH</span></strong> @include('partials.wa', \App\Services\WhatsApp::unpaidButtons($student) + ['sent' => $waSent])</p>
+ @endif
  <table class="data"><thead><tr><th>{{ __('TYPE') }}</th><th>{{ __('PÉRIODE') }}</th><th>{{ __('MONTANT') }}</th><th>{{ __('PAYÉ') }}</th><th>{{ __('STATUT') }}</th></tr></thead><tbody>
  @forelse($student->payments as $pay)
  <tr>
