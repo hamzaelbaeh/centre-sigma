@@ -115,6 +115,11 @@ class DashboardController extends Controller
             'payments' => fn ($q) => $q->where('statut', '!=', 'Annulé'),
         ])->get();
         $subjects = Subject::with('teachers')->orderBy('id')->get()->keyBy('id');
+        $this->tx = PaymentTransaction::join('payments', 'payments.id', '=', 'payment_transactions.payment_id')
+            ->get(['payments.student_id', 'payments.type', 'payments.periode', 'payment_transactions.date', 'payment_transactions.montant'])
+            ->map(fn ($t) => ['date' => substr((string) $t->date, 0, 10), 'montant' => (float) $t->montant,
+                'type' => $t->type, 'periode' => (string) $t->periode, 'student_id' => (int) $t->student_id])
+            ->groupBy('student_id');
 
         $cur = $this->periodStats($students, $start, $end, $curPer);
         $prev = $this->periodStats($students, $prevStart, $prevEnd, $curPer);
@@ -130,14 +135,14 @@ class DashboardController extends Controller
         }
 
         $kpi = [
-            'due' => $cur['due'], 'paid' => $cur['paid'], 'rest' => max(0, $cur['due'] - $cur['paid']),
+            'due' => $cur['due'], 'paid' => $cur['collected'], 'paid_now' => $cur['cash'], 'carry' => $cur['carry'], 'waiting' => $cur['waiting'], 'rest' => max(0, $cur['due'] - $cur['paid']),
             'rate' => $cur['due'] > 0 ? round($cur['paid'] / $cur['due'] * 100) : 0,
             'estimated' => $cur['estimated'], 'cash' => $this->cash($start, $end),
             'expected_due' => $expectedDue,
             'active' => $cur['active'], 'suspended' => $cur['suspended'], 'new' => $cur['new'], 'left' => $cur['left'],
         ];
         $kpiPrev = [
-            'due' => $prev['due'], 'paid' => $prev['paid'], 'rest' => max(0, $prev['due'] - $prev['paid']),
+            'due' => $prev['due'], 'paid' => $prev['collected'], 'rest' => max(0, $prev['due'] - $prev['paid']),
             'active' => $prev['active'], 'new' => $prev['new'], 'left' => $prev['left'],
             'rate' => $prev['due'] > 0 ? round($prev['paid'] / $prev['due'] * 100) : 0,
         ];
@@ -190,6 +195,7 @@ class DashboardController extends Controller
                 $subjRows[] = ['label' => $sub->nom, 'code' => $sub->code, 'n' => $n];
             }
             $cycles[$key] = $meta + $c + ['rest' => max(0, $c['due'] - $c['paid']), 'levelRows' => $levels,
+                'collected' => $c['collected'] ?? 0,
                 'subjectRows' => $subjRows,
                 'breakdown' => $breakdownByCycle[$key] ?? [],
                 'rate' => $c['due'] > 0 ? round($c['paid'] / $c['due'] * 100) : 0];
@@ -201,7 +207,7 @@ class DashboardController extends Controller
         for ($i = 5; $i >= 0; $i--) {
             $m = $endMonth->copy()->subMonthsNoOverflow($i);
             $s = $this->periodStats($students, $m->copy()->startOfMonth(), $m->copy()->endOfMonth(), $curPer, false);
-            $chart[] = ['label' => self::MONTHS[(int) $m->month], 'due' => round($s['due']), 'paid' => round($s['paid'])];
+            $chart[] = ['label' => self::MONTHS[(int) $m->month], 'due' => round($s['due']), 'paid' => round($s['collected'])];
         }
 
         // ---------- Subjects ----------
@@ -334,26 +340,56 @@ class DashboardController extends Controller
         return $left && $left->betweenIncluded($a, $b);
     }
 
+    /** Cash transactions of every student: [student_id => [['date','montant','type','periode'], ...]]. */
+    private Collection $tx;
+
+    /**
+     * Money collected for the period [$a, $b] for one student =
+     * [cash received in the period, advance carried in, part of that cash paid late on earlier months' invoices].
+     * Advance carried in = cash received before $a that was not used by the invoices of earlier months
+     * (paid ahead for this month, or credit still waiting, e.g. a class that has not started yet).
+     */
+    private function collectedFor(Student $s, Carbon $a, Carbon $b): array
+    {
+        $list = isset($this->tx) ? ($this->tx->get($s->id) ?? collect()) : collect();
+        if ($list->isEmpty()) return [0.0, 0.0, 0.0];
+        $aD = $a->toDateString(); $bD = $b->toDateString(); $m = $a->format('Y-m');
+        $cashIn = $list->filter(fn ($t) => $t['date'] >= $aD && $t['date'] <= $bD)->sum('montant');
+        $before = $list->filter(fn ($t) => $t['date'] < $aD)->sum('montant');
+        // earlier months' invoices, minus what was paid on them late (cash dated from $a on)
+        $paidPrev = $s->payments->where('type', '!=', 'Acompte')->filter(fn ($p) => (string) $p->periode < $m)->sum(fn ($p) => (float) $p->paye);
+        $late = $list->filter(fn ($t) => $t['date'] >= $aD && $t['type'] !== 'Acompte' && $t['periode'] < $m)->sum('montant');
+        $carry = max(0, round($before - max(0, $paidPrev - $late), 2));
+        return [round((float) $cashIn, 2), (float) $carry, round((float) $late, 2)];
+    }
+
     private function cash(Carbon $a, Carbon $b): float
     {
-        return (float) PaymentTransaction::whereBetween('date', [$a->toDateString(), $b->toDateString()])
-            ->whereHas('payment', fn ($q) => $q->where('statut', '!=', 'Annulé'))->sum('montant');
+        return (float) PaymentTransaction::whereBetween('date', [$a->toDateString(), $b->toDateString()])->sum('montant');
     }
 
     /** Due/paid aggregated over every month of [$a, $b]. */
     private function periodStats(Collection $students, Carbon $a, Carbon $b, string $curPer, bool $full = true): array
     {
-        $r = ['due' => 0.0, 'paid' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
+        $r = ['due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'cash' => 0.0, 'carry' => 0.0, 'waiting' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
             'active' => 0, 'suspended' => 0, 'new' => 0, 'left' => 0];
         $pers = [];
         for ($m = $a->copy()->startOfMonth(); $m->lte($b); $m->addMonthNoOverflow()) $pers[] = $m->format('Y-m');
 
         foreach ($students as $s) {
             $cy = self::cycleOf($s->niveau_scolaire);
-            $r['cycles'][$cy] ??= ['students' => 0, 'due' => 0.0, 'paid' => 0.0, 'levels' => [], 'subjects' => []];
+            $r['cycles'][$cy] ??= ['students' => 0, 'due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'levels' => [], 'subjects' => []];
+            // Collected = 3 separate parts: paid in the period / advance from earlier months (both for students
+            // billed in the period) / paid but not billed yet in the period (e.g. class not started: credit waiting).
+            [$cashIn, $carry, $late] = $this->collectedFor($s, $a, $b);
+            $billed = $s->payments->where('type', '!=', 'Acompte')->whereIn('periode', $pers)->isNotEmpty();
+            if ($billed) { $r['cash'] += $cashIn; $r['carry'] += $carry; }
+            else { $r['cash'] += $late; $r['waiting'] += $cashIn - $late + $carry; } // late payment of an old invoice is not "waiting"
+            $r['collected'] += $cashIn + $carry;
+            $r['cycles'][$cy]['collected'] += $cashIn + $carry;
             foreach ($pers as $per) {
                 $mEnd = Carbon::createFromFormat('Y-m-d', $per.'-01')->endOfMonth();
-                $inv = $s->payments->where('periode', $per);
+                $inv = $s->payments->where('periode', $per)->where('type', '!=', 'Acompte'); // Acompte = credit, not a bill
                 if ($inv->isNotEmpty()) {
                     foreach ($inv as $pm) {
                         $r['due'] += (float) $pm->montant; $r['paid'] += (float) $pm->paye;

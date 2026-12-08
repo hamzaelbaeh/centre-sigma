@@ -128,7 +128,10 @@
     </div>
     <div class="kpi" style="--c:#16a34a"><div class="t">المحصل</div><div class="v"><span class="num">{{ $f($kpi['paid']) }}</span> <small>درهم</small></div>
       <div class="d">{!! $delta($kpi['paid'], $kpiPrev['paid']) !!}</div>
-      <div class="d">النقد اللي دخل فهاد المدة: <b class="num">{{ $f($kpi['cash']) }}</b></div>
+      <div class="d">خلصو فهاد المدة: <b class="num">{{ $f($kpi['paid_now']) }}</b></div>
+      <div class="d">تسبيق من الشهر اللي فات: <b class="num">{{ $f($kpi['carry']) }}</b></div>
+      <div class="d">خلصو وباقي ما بدا القسم ديالهم: <b class="num">{{ $f($kpi['waiting']) }}</b></div>
+      <div class="d" style="opacity:.75">النقد اللي دخل فهاد المدة (كامل): <b class="num">{{ $f($kpi['cash']) }}</b></div>
     </div>
     <div class="kpi" style="--c:#dc2626"><div class="t">الباقي · نسبة التحصيل <b class="num">{{ $kpi['rate'] }}%</b></div><div class="v"><span class="num">{{ $f($kpi['rest']) }}</span> <small>درهم</small></div>
       <div class="bar"><span style="width:{{ min(100,$kpi['rate']) }}%"></span></div>
