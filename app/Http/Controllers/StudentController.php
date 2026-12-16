@@ -41,7 +41,7 @@ class StudentController extends Controller
 
     public function create()
     {
-        $classes = SchoolClass::orderBy('nom')->get();
+        $classes = SchoolClass::with(['classLevels', 'subjects'])->orderBy('nom')->get();
         $subjects = Subject::orderBy('nom')->get();
         return view('students.create', compact('classes','subjects'));
     }
@@ -231,6 +231,7 @@ class StudentController extends Controller
         $student->parents()->sync($parents);
         Matricule::refresh($student->fresh());
         $this->syncStudentSubjects($student, $subjectIds, $subjectPrix);
+        $this->rebillAfterEdit($student->fresh());
         return redirect()->route('students.index')->with('success', __('Élève mis à jour.'));
     }
 
@@ -520,6 +521,25 @@ class StudentController extends Controller
     /**
      * Sync enrolled subjects with explicit prix (from form, else subject default).
      */
+    /**
+     * A correction on the student (subjects, prices, classes, registration date) must reach the invoices:
+     * each month that already has an invoice is recomputed, oldest first, so cash already received moves
+     * as credit and is never lost. A student who had no invoice yet gets the one of his registration month
+     * (e.g. a subject was missing at registration). Months whose amount does not change are left untouched;
+     * months with no invoice (suspension, class not started) are not created here.
+     */
+    private function rebillAfterEdit(Student $student): void
+    {
+        $months = Payment::where('student_id', $student->id)->where('type', 'Mensualité')
+            ->where('statut', '!=', 'Annulé')->orderBy('periode')->pluck('periode')->unique()->values()->all();
+        if (!$months && $student->statut === 'Actif' && $student->date_inscription) {
+            $months = [$student->date_inscription->format('Y-m')];
+        }
+        foreach ($months as $periode) {
+            PeriodBilling::rebillMonth($student->fresh(), (string) $periode);
+        }
+    }
+
     private function syncStudentSubjects(Student $student, array $subjectIds, array $subjectPrix): void
     {
         $subjectIds = array_values(array_unique(array_map('intval', $subjectIds)));
