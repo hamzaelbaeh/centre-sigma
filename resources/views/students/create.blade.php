@@ -35,7 +35,8 @@
     @endforeach
   </select>
  </div>
- <div class="form-group"><label>{{ __("Date d'inscription") }}</label><input class="form-input" style="width:100%" type="date" name="date_inscription" value="{{ old('date_inscription', optional($student->date_inscription ?? null)->format('Y-m-d')) }}"></div>
+ <div class="form-group"><label>{{ __("Date d'inscription") }}</label><input class="form-input" style="width:100%" type="date" name="date_inscription" required value="{{ old('date_inscription', optional($student->date_inscription ?? null)->format('Y-m-d') ?: now()->toDateString()) }}">
+  <div class="sub">{{ __('الفوترة كتبدا من هاد التاريخ (ماشي من النهار اللي كتدخل فيه التلميذ).') }}</div></div>
 </div>
 <div class="form-group">
   <label>{{ __('Classe') }} <span class="muted">({{ __('optionnel') }})</span></label>
@@ -43,12 +44,39 @@
   $selectedClassIds = collect(old('class_ids', old('class_id') ? [old('class_id')] : []))->map(fn($id)=>(int)$id);
 @endphp
 <input type="hidden" name="class_ids_sync" value="1">
-<select class="form-select" style="width:100%;min-height:110px;color:#1e293b;background:#fff" name="class_ids[]" multiple>
+<div id="class-picker" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff">
   @foreach($classes as $c)
-    <option value="{{ $c->id }}" @selected($selectedClassIds->contains((int)$c->id))>{{ $c->nom }}</option>
+    @php $lv = $c->levelList(); @endphp
+    <label class="class-pick" data-levels='@json($lv)' style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" class="class-check" name="class_ids[]" value="{{ $c->id }}" @checked($selectedClassIds->contains((int)$c->id))>
+      <span>{{ $c->nom }}@if($c->subject) <span class="muted">· {{ $c->subject->nom }}</span>@endif</span>
+    </label>
   @endforeach
-</select>
-<div class="muted" style="margin-top:4px">{{ __('Vous pouvez choisir plusieurs classes.') }}</div>
+  <div class="muted" id="class-none" style="display:none">{{ __('حتى قسم ما فيه هاد المستوى.') }}</div>
+</div>
+<div class="muted" style="margin-top:4px">{{ __('Vous pouvez choisir plusieurs classes.') }} {{ __('ملي كتختار المستوى، كيبانو غير الأقسام ديال داك المستوى.') }}</div>
+<script>
+(function(){
+  const niv = document.querySelector('select[name=niveau_scolaire]');
+  const rows = [...document.querySelectorAll('#class-picker .class-pick')];
+  const none = document.getElementById('class-none');
+  function filter(){
+    const v = niv ? niv.value : '';
+    let shown = 0;
+    rows.forEach(r => {
+      const lv = JSON.parse(r.dataset.levels || '[]');
+      const ok = !v || lv.length === 0 || lv.includes(v);
+      const cb = r.querySelector('input');
+      if (!ok && cb.checked){ cb.checked = false; cb.dispatchEvent(new Event('change', {bubbles:true})); }
+      r.style.display = ok ? 'flex' : 'none';
+      if (ok) shown++;
+    });
+    if (none) none.style.display = shown ? 'none' : 'block';
+  }
+  if (niv) niv.addEventListener('change', filter);
+  filter();
+})();
+</script>
   <div class="sub">{{ __('يتم توزيع التلاميذ على الأقسام يدوياً من صفحة الأقسام') }}</div>
 </div>
 <div class="form-row">
@@ -205,7 +233,7 @@
   const fullVal = document.getElementById('payment_full_value');
   const inactive = document.getElementById('pay-inactive');
   const sec = document.getElementById('student-subjects-section');
-  const cls = document.querySelector('select[name="class_ids[]"]') || document.querySelector('select[name=class_id]');
+  const cls = document.getElementById('class-picker');
   const dateInp = document.querySelector('input[name=date_inscription]');
   const choices = box ? [...box.querySelectorAll('.pay-choice')] : [];
   const fmt = n => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:false}) + ' DH';
@@ -304,8 +332,7 @@
   function load(){
     const p = new URLSearchParams(); let any = false;
     if (cls){
-      const picked = cls.multiple ? Array.from(cls.selectedOptions).map(o => o.value) : [cls.value];
-      picked.filter(Boolean).forEach(v => p.append('class_ids[]', v));
+      cls.querySelectorAll('.class-check:checked').forEach(c => p.append('class_ids[]', c.value));
     }
     if (dateInp && dateInp.value) p.append('date', dateInp.value);
     if (sec){
