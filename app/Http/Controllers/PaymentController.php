@@ -21,12 +21,20 @@ class PaymentController extends Controller
         }
         $payments = $q->orderByDesc('id')->paginate(30)->withQueryString();
 
+        $seesTotals = (bool) $request->user()?->seesTotals();
+        // Monthly routine: pay from the 1st to the 7th. From the 8th, point to the list of late payers.
+        $lateAlert = null;
+        if (now()->day >= 8) {
+            $cur = now()->format('Y-m');
+            $count = Payment::notCancelled()->where('type', 'Mensualité')->where('periode', $cur)->whereColumn('paye', '<', 'montant')->count();
+            if ($count) $lateAlert = ['periode' => $cur, 'mois' => now()->translatedFormat('F Y'), 'count' => $count];
+        }
         $today = PaymentTransaction::whereDate('date', today())->sum('montant');
         $month = PaymentTransaction::whereBetween('date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('montant');
         $total = PaymentTransaction::sum('montant');
         $remaining = Payment::notCancelled()->selectRaw('SUM(montant - paye) as r')->value('r') ?? 0;
 
-        return view('payments.index', compact('payments','periode','today','month','total','remaining'));
+        return view('payments.index', compact('payments','periode','today','month','total','remaining','seesTotals','lateAlert'));
     }
 
     public function encaisser(Request $request, Payment $payment)
@@ -103,8 +111,11 @@ class PaymentController extends Controller
 
     public function impayes()
     {
+        $periode = preg_match('/^\d{4}-\d{2}$/', (string) request('periode')) ? request('periode') : null;
         $payments = Payment::with(['student.schoolClass', 'student.parents'])
             ->activeDue()
+            ->when($periode, fn ($q) => $q->where('periode', $periode))
+            ->whereHas('student', fn ($q) => $q->where('statut', 'Actif'))
             ->orderByRaw('(montant-paye) desc')
             ->get();
         $waSent = \App\Services\WhatsApp::lastUnpaid($payments->pluck('student_id'));

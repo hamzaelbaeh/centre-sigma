@@ -40,6 +40,23 @@
    <button class="btn btn-gold" type="submit">{{ __('Enregistrer') }}</button>
   </form>
  </details>
+ @if(auth()->user()?->isAdmin())
+ @php $fixable = $student->payments()->where('type', 'Mensualité')->where('statut', '!=', 'Annulé')->orderByDesc('periode')->get(); @endphp
+ @if($fixable->isNotEmpty())
+ <details style="margin-top:10px">
+  <summary style="cursor:pointer;font-weight:700">تصحيح مبلغ تخلّص غلط</summary>
+  <p class="muted" style="margin:6px 0">كتب شحال تخلّص فالحقيقة على هاد الفاتورة. الفرق كيتسجّل كسطر «تصحيح» فالصندوق، والسطر القديم ما كيتمسحش.</p>
+  <form method="POST" action="{{ route('students.payments.correct', $student) }}" class="form-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap" onsubmit="return confirm('تأكيد التصحيح؟')">@csrf
+   <div class="form-group"><label>الفاتورة</label><select class="form-select" name="payment_id" required>
+     @foreach($fixable as $f)<option value="{{ $f->id }}">{{ $f->periode }} — المستحق {{ number_format($f->montant, 2, ',', '.') }} — المؤدى {{ number_format($f->paye, 2, ',', '.') }}</option>@endforeach
+   </select></div>
+   <div class="form-group"><label>المبلغ اللي تخلّص فالحقيقة (درهم)</label><input class="form-input" type="number" name="paye" step="0.01" min="0" required></div>
+   <div class="form-group"><label>السبب</label><input class="form-input" name="raison" maxlength="120" required placeholder="مثلا: غلط فالثمن ملي تسجّل"></div>
+   <button class="btn btn-gold" type="submit">صحّح</button>
+  </form>
+ </details>
+ @endif
+ @endif
 </div>
 <div class="card">
  @if($student->statut !== 'Retiré')

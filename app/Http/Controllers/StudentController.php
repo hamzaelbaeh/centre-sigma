@@ -308,6 +308,42 @@ class StudentController extends Controller
         ]));
     }
 
+    /**
+     * Fix a paid amount typed wrong (admin only). The difference is recorded as a new cash line marked "تصحيح"
+     * (negative when less was really paid), so the cash history and each user's register stay complete.
+     */
+    public function correctPayment(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'payment_id' => ['required', 'integer'],
+            'paye' => 'required|numeric|min:0',
+            'raison' => 'required|string|max:120',
+        ]);
+        $done = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $student) {
+            $p = Payment::whereKey($data['payment_id'])->where('student_id', $student->id)
+                ->where('type', 'Mensualité')->where('statut', '!=', 'Annulé')->lockForUpdate()->first();
+            if (!$p) return __('Facture introuvable.');
+            if ((float) $p->credit_out > 0.005) return 'هاد الفاتورة خرج منها رصيد زايد، ما يمكنش تتصحّح من هنا.';
+            $credit = round((float) $p->credit_in, 2);           // part paid from the student's credit, not cash
+            $cash = round((float) $p->transactions()->sum('montant'), 2);
+            $target = round((float) $data['paye'], 2);
+            if ($target > (float) $p->montant + 0.005) return 'المبلغ أكبر من المستحق ديال الفاتورة.';
+            $newCash = round($target - $credit, 2);
+            if ($newCash < -0.005) return 'جزء من هاد الفاتورة تخلّص من الرصيد ('.number_format($credit, 2, ',', '.').')، ما يمكنش ينقص من تحت هاد المبلغ.';
+            $delta = round($newCash - $cash, 2);
+            if (abs($delta) < 0.005) return 'ما كاين حتى فرق.';
+            \App\Models\PaymentTransaction::create([
+                'payment_id' => $p->id, 'date' => now()->toDateString(), 'montant' => $delta,
+                'mode' => 'Espèces', 'reference' => 'تصحيح: '.$data['raison'],
+            ]);
+            $p->paye = $target;
+            $p->refreshStatut();
+            return true;
+        });
+        if ($done !== true) return back()->withErrors(['paye' => $done]);
+        return back()->with('success', 'تصحّح المبلغ المؤدى.');
+    }
+
     public function cancelPayments(Request $request, Student $student)
     {
         $data = $request->validate([
