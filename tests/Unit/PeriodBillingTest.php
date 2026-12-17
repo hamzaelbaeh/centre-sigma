@@ -28,6 +28,14 @@ class PeriodBillingTest extends TestCase
         }
     }
 
+    public function test_days_13_to_16_are_half_the_month(): void
+    {
+        foreach ([11 => 4, 12 => 4, 13 => 3, 14 => 3, 15 => 3, 16 => 3, 17 => 3, 20 => 3] as $day => $n) {
+            $this->assertSame($n, PeriodBilling::periodsFrom($day), "day $day");
+        }
+        $this->assertSame(100.0, PeriodBilling::amount(200, PeriodBilling::periodsFrom(15)));
+    }
+
     public function test_billing_start_needs_a_class_and_uses_the_later_date(): void
     {
         $this->assertNull(PeriodBilling::billingStart(null, Carbon::parse('2026-11-03'), '2026-11'));

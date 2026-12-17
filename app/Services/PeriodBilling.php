@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
  * Student invoices — "6 periods" system (replaces the per-session pricing of SessionBilling).
  *
  *  - A month is split into 6 periods: days 1-5, 6-10, 11-15, 16-20, 21-25, 26-end of month.
+ *  - Mid-month: starting on day 13, 14, 15 or 16 is billed as half the month (3 periods), director's rule.
  *  - For a month, each subject costs  monthly price (student_subject.prix) x periods / 6, where periods = number of
  *    periods from the one containing the student's start date up to period 6 (day 1-5 => 6/6 = full price,
  *    day 26+ => 1/6). Following months are full price.
@@ -43,10 +44,14 @@ class PeriodBilling
     /** Starting on or after this day of the month costs nothing that month: billing begins the next month. */
     public const FREE_FROM_DAY = 25;
 
+    /** Starting between this day and the 16th = half the month (3 periods), like starting on the 16th. */
+    public const HALF_FROM_DAY = 13;
+
     /** Periods billed when starting on $day: from its period to period 6 inclusive (0 from FREE_FROM_DAY on). */
     public static function periodsFrom(int $day): int
     {
         if ($day >= self::FREE_FROM_DAY) return 0;
+        if ($day >= self::HALF_FROM_DAY && $day < 16) $day = 16;
         return self::PERIODS - self::periodOf($day) + 1;
     }
 
