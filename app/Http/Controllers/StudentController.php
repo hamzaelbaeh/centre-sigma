@@ -344,6 +344,42 @@ class StudentController extends Controller
         return back()->with('success', 'تصحّح المبلغ المؤدى.');
     }
 
+    /**
+     * Remove credit (advance) that was recorded by mistake: the money was never really received.
+     * Each advance touched is reduced and keeps a negative "تصحيح" cash line; nothing is deleted.
+     */
+    public function removeCredit(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'montant' => 'required|numeric|min:0.01',
+            'raison' => 'required|string|max:120',
+        ]);
+        $done = DB::transaction(function () use ($data, $student) {
+            $left = round((float) $data['montant'], 2);
+            if ($left > \App\Services\SessionBilling::availableCredit($student) + 0.005) {
+                return 'المبلغ أكبر من الرصيد اللي باقي عند التلميذ.';
+            }
+            $advances = Payment::where('student_id', $student->id)->where('type', 'Acompte')
+                ->where('statut', '!=', 'Annulé')->where('credit_out', '>', 0)->orderByDesc('id')->lockForUpdate()->get();
+            foreach ($advances as $a) {
+                if ($left <= 0.005) break;
+                $take = round(min($left, (float) $a->credit_out), 2);
+                \App\Models\PaymentTransaction::create([
+                    'payment_id' => $a->id, 'date' => now()->toDateString(), 'montant' => -$take,
+                    'mode' => 'Espèces', 'reference' => 'تصحيح: '.$data['raison'],
+                ]);
+                foreach (['montant', 'paye', 'full_amount', 'credit_out'] as $col) {
+                    $a->{$col} = round((float) $a->{$col} - $take, 2);
+                }
+                $a->save();
+                $left = round($left - $take, 2);
+            }
+            return true;
+        });
+        if ($done !== true) return back()->withErrors(['montant' => $done]);
+        return back()->with('success', 'تحيّد الرصيد الزايد.');
+    }
+
     public function cancelPayments(Request $request, Student $student)
     {
         $data = $request->validate([

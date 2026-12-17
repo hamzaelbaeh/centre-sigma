@@ -137,4 +137,22 @@ class PricingAndCashTest extends TestCase
         $this->assertEqualsWithDelta(10, PaymentTransaction::where('payment_id', $inv->id)->sum('montant'), 0.01);
         $this->assertSame(2, PaymentTransaction::where('payment_id', $inv->id)->count());   // old line kept
     }
+
+    public function test_admin_removes_credit_recorded_by_mistake(): void
+    {
+        $admin = $this->user('Administrateur', 'adm');
+        $s = $this->student('Safa', '1ère année primaire', []);
+        PeriodBilling::recordAdvance($s, 150, 'Espèces', '2026-11-01');
+        PeriodBilling::recordAdvance($s, 100, 'Espèces', '2026-12-17');
+        $this->assertEqualsWithDelta(250, \App\Services\SessionBilling::availableCredit($s), 0.01);
+
+        $this->actingAs($this->user('Secrétaire', 'hanane'))
+            ->post(route('students.credit.remove', $s), ['montant' => 50, 'raison' => 'x'])->assertForbidden();
+        $this->actingAs($admin)->post(route('students.credit.remove', $s), ['montant' => 300, 'raison' => 'x'])->assertSessionHasErrors('montant');
+        $this->post(route('students.credit.remove', $s), ['montant' => 120, 'raison' => 'غلط'])->assertSessionHasNoErrors();
+
+        $this->assertEqualsWithDelta(130, \App\Services\SessionBilling::availableCredit($s), 0.01);
+        $this->assertEqualsWithDelta(130, PaymentTransaction::sum('montant'), 0.01);       // the cash follows
+        $this->assertSame(4, PaymentTransaction::count());                                    // old lines kept
+    }
 }
