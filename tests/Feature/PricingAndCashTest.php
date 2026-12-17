@@ -155,4 +155,25 @@ class PricingAndCashTest extends TestCase
         $this->assertEqualsWithDelta(130, PaymentTransaction::sum('montant'), 0.01);       // the cash follows
         $this->assertSame(4, PaymentTransaction::count());                                    // old lines kept
     }
+
+    public function test_removing_credit_left_on_an_invoice_that_was_overpaid(): void
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+        $admin = $this->user('Administrateur', 'adm');
+        $f = Subject::create(['nom' => 'Français', 'prix' => 150]);
+        $s = $this->student('Ziad', '1ère année primaire', [$f->id => ['prix' => 200]]);
+        $s->update(['date_inscription' => '2026-11-17']);
+        $c = $this->klass('Français 123', $f, ['1ère année primaire']);
+        $s->schoolClasses()->attach($c->id);
+        $inv = PeriodBilling::createInvoice($s->fresh(), '2026-11', 200);            // 3 periods = 100, 200 paid at registration
+        $this->actingAs($admin);
+        $this->assertEqualsWithDelta(100, \App\Services\SessionBilling::availableCredit($s), 0.01);
+
+        $this->post(route('students.credit.remove', $s), ['montant' => 100, 'raison' => 'x'])->assertSessionHasNoErrors();
+        $inv->refresh();
+        $this->assertEqualsWithDelta(0, \App\Services\SessionBilling::availableCredit($s), 0.01);
+        $this->assertEqualsWithDelta(100, $inv->paye, 0.01);                                 // November stays paid
+        $this->assertSame('Soldé', $inv->statut);
+        $this->assertEqualsWithDelta(100, PaymentTransaction::sum('montant'), 0.01);
+    }
 }
