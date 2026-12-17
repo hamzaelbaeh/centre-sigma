@@ -50,6 +50,14 @@ class User extends Authenticatable
         return $this->noAdminExists ??= ! static::where('is_active', true)->whereIn('role', self::ADMIN_ROLES)->exists();
     }
 
+    /** Roles that see the centre's totals (student count, turnover, collected, reports). Others only see their own cash. */
+    public const TOTALS_ROLES = ['Administrateur', 'Direction', 'Comptable'];
+
+    public function seesTotals(): bool
+    {
+        return $this->isAdmin() || in_array($this->role, self::TOTALS_ROLES, true);
+    }
+
     /** Per-request memo for isAdmin()'s safety-valve query. */
     private ?bool $noAdminExists = null;
 }

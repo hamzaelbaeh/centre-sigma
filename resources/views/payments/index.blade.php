@@ -4,20 +4,33 @@
 <div class="page-head"><div><h1>{{ __('Paiements élèves') }}</h1></div>
 <div class="actions">
 <a class="btn btn-outline" href="{{ route('payments.impayes') }}">{{ __('État des impayés') }}</a>
-<a class="btn btn-ghost" href="{{ route('payments.export', request()->query()) }}">{{ __('Excel') }}</a>
+@if($seesTotals)<a class="btn btn-ghost" href="{{ route('payments.export', request()->query()) }}">{{ __('Excel') }}</a>@endif
 <form method="POST" action="{{ route('payments.generate') }}">@csrf
 <input type="hidden" name="periode" value="{{ $periode }}">
 <button class="btn btn-gold" type="submit" onclick="return confirm({{ \Illuminate\Support\Js::from(__('Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)', ['m' => $periode])) }})">{{ __('Générer les mensualités') }}</button>
 </form>
+@if($seesTotals)
 <a class="btn btn-ghost" href="{{ route('reports.monthly', ['periode' => $periode]) }}" target="_blank" rel="noopener">{{ __('Rapport mensuel (PDF) — imprimer') }}</a>
 <a class="btn btn-ghost" href="{{ route('reports.monthly.download', ['periode' => $periode]) }}">{{ __('Télécharger le rapport') }}</a>
+@endif
 </div></div>
+@if($lateAlert)
+<div class="alert" style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:10px 14px;border-radius:10px;margin-bottom:12px">
+فات اليوم 7 من الشهر: الخلاص ديال {{ $lateAlert['mois'] }} كان خاصو يكون من 1 حتى 7.
+@if($seesTotals) باقي <b>{{ $lateAlert['count'] }}</b> فاتورة ما تخلصاتش كاملة. @endif
+<a href="{{ route('payments.impayes', ['periode' => $lateAlert['periode']]) }}">شوف لائحة المتأخرين وصيفط ليهم الواتساب</a>
+</div>
+@endif
+@if($seesTotals)
 <div class="grid grid-4" style="margin-bottom:14px">
 <div class="card"><div class="stat-num" style="font-size:20px">{!! money_ltr($today) !!}</div><div class="stat-label">{{ __("Encaissé aujourd'hui") }}</div></div>
 <div class="card"><div class="stat-num" style="font-size:20px">{!! money_ltr($month) !!}</div><div class="stat-label">{{ __('Encaissé ce mois') }}</div></div>
 <div class="card"><div class="stat-num" style="font-size:20px">{!! money_ltr($total) !!}</div><div class="stat-label">{{ __('Total encaissé') }}</div></div>
 <div class="card"><div class="stat-num" style="font-size:20px">{!! money_ltr($remaining) !!}</div><div class="stat-label">{{ __('Restant') }}</div></div>
 </div>
+@else
+<div style="margin-bottom:12px"><a class="btn btn-outline" href="{{ route('cash.index') }}">صندوقي: شنو قبضت</a></div>
+@endif
 <form class="filters card" method="GET">
 <input type="month" name="periode" value="{{ $periode }}">
 <input name="q" value="{{ request('q') }}" placeholder="{{ __('Rechercher...') }}">

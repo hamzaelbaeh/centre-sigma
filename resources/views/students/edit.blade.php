@@ -406,6 +406,7 @@
   recalc();
 })();
 </script>
+@include('students.partials.pricing')
 
 
 <script>

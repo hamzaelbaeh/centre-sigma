@@ -83,6 +83,9 @@ class DashboardController extends Controller
 
     public function index(Request $request)
     {
+        // The secretary does not see the centre's totals: her home page is her own cash register.
+        if (!$request->user()?->seesTotals()) return redirect()->route('cash.index');
+
         $today = today();
         $curPer = $today->format('Y-m');
         $year = SchoolYear::active();

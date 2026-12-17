@@ -116,10 +116,12 @@
     hid.value = p.id;
     lbl.innerHTML = '<span dir="ltr">' + esc(p.display_id) + '</span> — ' + esc(p.nom) + ' — <span dir="ltr">' + esc(p.telephone || '') + '</span>';
     picked.style.display = 'flex'; searchBox.style.display = 'none'; newBox.style.display = 'none'; res.style.display = 'none';
+    document.dispatchEvent(new CustomEvent('sigma:siblings', {detail: p.siblings || []}));
     newBox.querySelectorAll('input').forEach(i => i.value = '');
   }
   document.getElementById('parent-clear').addEventListener('click', () => {
     hid.value = ''; picked.style.display = 'none'; searchBox.style.display = 'block'; newBox.style.display = 'block'; inp.value = ''; inp.focus();
+    document.dispatchEvent(new CustomEvent('sigma:siblings', {detail: []}));
   });
   inp.addEventListener('input', () => {
     clearTimeout(t);
@@ -136,12 +138,13 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('#parent-search-box')) res.style.display = 'none'; });
   @if($oldParent)
-  pick({!! json_encode(['id'=>$oldParent->id,'display_id'=>$oldParent->display_id,'nom'=>$oldParent->full_name,'telephone'=>$oldParent->telephone], JSON_UNESCAPED_UNICODE) !!});
+  pick({!! json_encode(['id'=>$oldParent->id,'display_id'=>$oldParent->display_id,'nom'=>$oldParent->full_name,'telephone'=>$oldParent->telephone,'siblings'=>\App\Services\PricingRules::siblingsPayload([$oldParent->id])], JSON_UNESCAPED_UNICODE) !!});
   @endif
 })();
 </script>
 
 @include('students.partials.subjects')
+@include('students.partials.pricing')
 
 <style>
 #initial-payment-section { margin-top:16px;padding:16px;border:1px solid #e2e8f0;border-radius:14px;background:#fff; }

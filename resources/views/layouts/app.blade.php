@@ -21,7 +21,7 @@
     $locale = app()->getLocale();
     $nav = [
         ['group' => null, 'items' => [
-            ['route'=>'dashboard','label'=>__('Tableau de bord'),'match'=>'dashboard'],
+            ['totals'=>true,'route'=>'dashboard','label'=>__('Tableau de bord'),'match'=>'dashboard'],
         ]],
         ['group' => __('SCOLAIRE'), 'items' => [
             ['route'=>'students.index','label'=>__('Élèves'),'match'=>'students.*'],
@@ -34,12 +34,13 @@
         ]],
         ['group' => __('FINANCES'), 'items' => [
             ['route'=>'payments.index','label'=>__('Paiements élèves'),'match'=>'payments.*'],
-            ['route'=>'payments.stats','label'=>'إحصائيات الأداء','match'=>'payments.stats'],
+            ['totals'=>true,'route'=>'payments.stats','label'=>'إحصائيات الأداء','match'=>'payments.stats'],
+            ['route'=>'cash.index','label'=>'صندوقي','match'=>'cash.*'],
             ['route'=>'fees.index','label'=>__('Config. frais'),'match'=>'fees.*'],
             ['admin'=>true,'route'=>'payroll_teachers.index','label'=>__('Paie enseignants'),'match'=>'payroll_teachers.*'],
             ['admin'=>true,'route'=>'staff.index','label'=>__('Employés admin.'),'match'=>'staff.*'],
             ['admin'=>true,'route'=>'staff_payroll.index','label'=>__('Paie employés'),'match'=>'staff_payroll.*'],
-            ['route'=>'expenses.index','label'=>__('Dépenses'),'match'=>'expenses.*'],
+            ['totals'=>true,'route'=>'expenses.index','label'=>__('Dépenses'),'match'=>'expenses.*'],
         ]],
         ['group' => __('GESTION'), 'items' => [
             ['route'=>'departures.index','label'=>__('Élèves sortants'),'match'=>'departures.*'],
@@ -48,12 +49,13 @@
         ]],
         ['group' => __('SYSTÈME'), 'items' => [
             ['route'=>'documents.index','label'=>__('Documents'),'match'=>'documents.*'],
-            ['route'=>'reports.index','label'=>__('Rapports'),'match'=>'reports.*'],
+            ['totals'=>true,'route'=>'reports.index','label'=>__('Rapports'),'match'=>'reports.*'],
             ['admin'=>true,'route'=>'users.index','label'=>__('Utilisateurs'),'match'=>'users.*'],
             ['admin'=>true,'route'=>'settings.index','label'=>__('Paramètres'),'match'=>'settings.*'],
         ]],
     ];
     $isAdmin = auth()->user()?->isAdmin() ?? false;
+    $seesTotals = auth()->user()?->seesTotals() ?? false;
 @endphp
 <div class="app {{ app()->getLocale()==='ar' ? 'is-rtl' : '' }}">
     <aside class="sidebar{{ app()->getLocale()==='ar' ? ' is-rtl' : '' }}" id="sidebar">
@@ -78,6 +80,7 @@
                     @endif
                     @foreach($section['items'] as $item)
                         @continue(!empty($item['admin']) && !$isAdmin)
+                        @continue(!empty($item['totals']) && !$seesTotals)
                         <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['match']) ? 'active' : '' }}">
                             <span class="ico">•</span> {{ $item['label'] }}
                         </a>
@@ -95,7 +98,7 @@
                 <a href="{{ route('locale.switch', 'ar') }}" class="lang-btn {{ $locale==='ar' ? 'active' : '' }}" title="العربية">AR</a>
             </div>
             @php $alertCount = \Illuminate\Support\Facades\Schema::hasTable('student_alerts') ? \App\Models\StudentAlert::whereNull('read_at')->count() : 0; @endphp
-            <a href="{{ route('payments.stats') }}#alerts" title="الإشعارات" style="position:relative;font-size:20px;text-decoration:none;margin:0 8px">🔔@if($alertCount)<span style="position:absolute;top:-6px;right:-10px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px">{{ $alertCount }}</span>@endif</a>
+            @if($seesTotals)<a href="{{ route('payments.stats') }}#alerts" title="الإشعارات" style="position:relative;font-size:20px;text-decoration:none;margin:0 8px">🔔@if($alertCount)<span style="position:absolute;top:-6px;right:-10px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px">{{ $alertCount }}</span>@endif</a>@endif
             <div class="user-chip">
                 <div class="avatar">{{ strtoupper(substr(auth()->user()->name ?? 'A',0,1)) }}</div>
                 <div style="font-size:12.5px;line-height:1.2">

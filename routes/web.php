@@ -39,14 +39,16 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('students/export', [ExportController::class, 'students'])->name('students.export');
+    Route::get('students/export', [ExportController::class, 'students'])->middleware('totals')->name('students.export');
     Route::get('students/import/template', [StudentController::class, 'importTemplate'])->name('students.import.template');
     Route::get('students/import', [StudentController::class, 'importForm'])->name('students.import');
     Route::post('students/import', [StudentController::class, 'importStore'])->name('students.import.store');
-    Route::get('teachers/export', [ExportController::class, 'teachers'])->name('teachers.export');
-    Route::get('expenses/export', [ExportController::class, 'expenses'])->name('expenses.export');
-    Route::get('payments/export', [ExportController::class, 'payments'])->name('payments.export');
-    Route::get('reports/export', [ExportController::class, 'reports'])->name('reports.export');
+    Route::middleware('totals')->group(function () {
+        Route::get('teachers/export', [ExportController::class, 'teachers'])->name('teachers.export');
+        Route::get('expenses/export', [ExportController::class, 'expenses'])->name('expenses.export');
+        Route::get('payments/export', [ExportController::class, 'payments'])->name('payments.export');
+        Route::get('reports/export', [ExportController::class, 'reports'])->name('reports.export');
+    });
 
     Route::get('students/billing-preview', [StudentController::class, 'billingPreview'])->name('students.billing_preview');
     Route::get('students/{student}/receipt', [ReceiptController::class, 'show'])->name('students.receipt');
@@ -60,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/statut', [StudentController::class, 'updateStatut'])->name('students.statut');
     Route::post('students/{student}/payments/cancel', [StudentController::class, 'cancelPayments'])->name('students.payments.cancel');
     Route::post('students/{student}/advance', [StudentController::class, 'recordAdvance'])->name('students.advance');
+    Route::post('students/{student}/payments/correct', [StudentController::class, 'correctPayment'])->middleware('admin')->name('students.payments.correct');
     Route::post('students/{student}/rebill', [StudentController::class, 'rebillMonth'])->name('students.rebill');
     Route::post('students/{student}/discounts', [StudentController::class, 'storeDiscount'])->name('students.discounts.store');
     Route::delete('students/{student}/discounts/{override}', [StudentController::class, 'destroyDiscount'])->name('students.discounts.destroy');
@@ -85,8 +88,10 @@ Route::middleware('auth')->group(function () {
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::post('payments/{payment}/encaisser', [PaymentController::class, 'encaisser'])->name('payments.encaisser');
     Route::post('payments/generate', [PaymentController::class, 'generateMensualites'])->name('payments.generate');
-    Route::get('payments/stats', [PaymentController::class, 'stats'])->name('payments.stats');
-    Route::post('alerts/{alert}/read', [PaymentController::class, 'readAlert'])->name('alerts.read');
+    Route::get('payments/stats', [PaymentController::class, 'stats'])->middleware('totals')->name('payments.stats');
+    Route::post('alerts/{alert}/read', [PaymentController::class, 'readAlert'])->middleware('totals')->name('alerts.read');
+    // Each user's own cash register (what they recorded); admins can look at anyone's.
+    Route::get('caisse', [\App\Http\Controllers\CashController::class, 'index'])->name('cash.index');
     Route::get('payments/impayes', [PaymentController::class, 'impayes'])->name('payments.impayes');
 
     Route::get('fees', [FeeController::class, 'index'])->name('fees.index');
@@ -94,7 +99,7 @@ Route::middleware('auth')->group(function () {
 
 
 
-    Route::resource('expenses', ExpenseController::class)->except(['show']);
+    Route::resource('expenses', ExpenseController::class)->except(['show'])->middleware('totals');
 
     Route::get('departures', [DepartureController::class, 'index'])->name('departures.index');
     Route::get('departures/create', [DepartureController::class, 'create'])->name('departures.create');
@@ -109,9 +114,11 @@ Route::middleware('auth')->group(function () {
     Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::get('documents/print/{type}', [DocumentController::class, 'print'])->name('documents.print');
 
-    Route::get('reports/monthly-pdf', [MonthlyReportController::class, 'show'])->name('reports.monthly');
-    Route::get('reports/monthly-pdf/download', [MonthlyReportController::class, 'download'])->name('reports.monthly.download');
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::middleware('totals')->group(function () {
+        Route::get('reports/monthly-pdf', [MonthlyReportController::class, 'show'])->name('reports.monthly');
+        Route::get('reports/monthly-pdf/download', [MonthlyReportController::class, 'download'])->name('reports.monthly.download');
+        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    });
 
 
     // Admin only (User::ADMIN_ROLES): users, settings, school years, staff, payroll, deleting students.

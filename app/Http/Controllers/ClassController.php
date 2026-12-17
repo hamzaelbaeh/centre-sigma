@@ -191,7 +191,47 @@ class ClassController extends Controller
                 $st->refreshPrimaryClassId();
             }
         }
+        // A student added here also gets the class's subjects and this month's invoice (it used to stay unbilled).
+        $added = array_values(array_diff($ids, $previous));
+        $billed = 0;
+        foreach (Student::whereIn('id', $added)->get() as $st) {
+            if ($this->enrollInClassSubjects($st, $class)) $billed++;
+        }
 
-        return back()->with('success', __('Affectation des élèves mise à jour.'));
+        return back()->with('success', __('Affectation des élèves mise à jour.')
+            .($billed ? ' '.trans_choice(':n élève facturé pour ce mois.|:n élèves facturés pour ce mois.', $billed, ['n' => $billed]) : ''));
+    }
+
+    /**
+     * Attach the class's subjects the student does not have yet, at the rule price (PricingRules), then re-bill
+     * the current month. A subject still at the "one subject" price drops to the "several subjects" price.
+     */
+    private function enrollInClassSubjects(Student $student, SchoolClass $class): bool
+    {
+        $student->loadMissing('subjects', 'parents');
+        $have = $student->subjects->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $new = $class->subjects()->pluck('subjects.id')->map(fn ($id) => (int) $id)->diff($have)->values();
+        if ($new->isNotEmpty()) {
+            $count = count($have) + $new->count();
+            $hasSibling = \App\Services\PricingRules::siblingsOf($student->parents->pluck('id')->all(), $student->id)->isNotEmpty();
+            $rule = \App\Services\PricingRules::price($student->niveau_scolaire, $count, $hasSibling);
+            $attach = [];
+            foreach ($new as $sid) {
+                $attach[$sid] = ['prix' => $rule ?? (float) \App\Models\Subject::whereKey($sid)->value('prix')];
+            }
+            $student->subjects()->attach($attach);
+            $group = \App\Services\PricingRules::group($student->niveau_scolaire);
+            if ($rule !== null && $group) {
+                $single = \App\Services\PricingRules::RULES[$group]['single'];
+                foreach ($student->subjects as $sub) {
+                    if (abs((float) $sub->pivot->prix - $single) < 0.005 && abs($rule - $single) > 0.005) {
+                        $student->subjects()->updateExistingPivot($sub->id, ['prix' => $rule]);
+                    }
+                }
+            }
+        }
+        if ($student->statut !== 'Actif') return false;
+        $r = \App\Services\PeriodBilling::rebillMonth($student->fresh(), now()->format('Y-m'));
+        return (bool) $r['changed'];
     }
 }

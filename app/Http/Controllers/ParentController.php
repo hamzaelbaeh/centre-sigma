@@ -39,6 +39,7 @@ class ParentController extends Controller
         return response()->json($parents->map(fn ($p) => [
             'id' => $p->id, 'numero' => $p->numero_pad, 'display_id' => $p->display_id,
             'nom' => $p->full_name, 'telephone' => $p->telephone, 'children' => $p->students_count,
+            'siblings' => \App\Services\PricingRules::siblingsPayload([$p->id]),
         ]));
     }
 
