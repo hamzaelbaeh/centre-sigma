@@ -359,7 +359,8 @@ class StudentController extends Controller
             if ($left > \App\Services\SessionBilling::availableCredit($student) + 0.005) {
                 return 'المبلغ أكبر من الرصيد اللي باقي عند التلميذ.';
             }
-            $advances = Payment::where('student_id', $student->id)->where('type', 'Acompte')
+            // Credit lives on advances and on invoices that received more than they cost (their credit_out).
+            $advances = Payment::where('student_id', $student->id)
                 ->where('statut', '!=', 'Annulé')->where('credit_out', '>', 0)->orderByDesc('id')->lockForUpdate()->get();
             foreach ($advances as $a) {
                 if ($left <= 0.005) break;
@@ -368,13 +369,15 @@ class StudentController extends Controller
                     'payment_id' => $a->id, 'date' => now()->toDateString(), 'montant' => -$take,
                     'mode' => 'Espèces', 'reference' => 'تصحيح: '.$data['raison'],
                 ]);
-                foreach (['montant', 'paye', 'full_amount', 'credit_out'] as $col) {
+                // An advance is all credit; on an invoice only the excess (credit_out) goes, what it cost stays paid.
+                $cols = $a->type === 'Acompte' ? ['montant', 'paye', 'full_amount', 'credit_out'] : ['credit_out'];
+                foreach ($cols as $col) {
                     $a->{$col} = round((float) $a->{$col} - $take, 2);
                 }
                 $a->save();
                 $left = round($left - $take, 2);
             }
-            return true;
+            return $left > 0.005 ? 'ما لقيتش فين كاين هاد الرصيد.' : true;
         });
         if ($done !== true) return back()->withErrors(['montant' => $done]);
         return back()->with('success', 'تحيّد الرصيد الزايد.');
