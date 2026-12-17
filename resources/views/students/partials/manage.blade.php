@@ -56,6 +56,18 @@
   </form>
  </details>
  @endif
+ @php $creditLeft = \App\Services\SessionBilling::availableCredit($student); @endphp
+ @if($creditLeft > 0.005)
+ <details style="margin-top:10px">
+  <summary style="cursor:pointer;font-weight:700">حيّد رصيد زايد ({{ number_format($creditLeft, 2, ',', '.') }} درهم)</summary>
+  <p class="muted" style="margin:6px 0">إلا تسجّل تسبيق ولا خلاص كثر من اللي تعطى فالحقيقة. كيتسجّل سطر «تصحيح» بالناقص فالصندوق.</p>
+  <form method="POST" action="{{ route('students.credit.remove', $student) }}" class="form-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap" onsubmit="return confirm('تأكيد؟')">@csrf
+   <div class="form-group"><label>المبلغ (درهم)</label><input class="form-input" type="number" name="montant" step="0.01" min="0.01" max="{{ $creditLeft }}" required></div>
+   <div class="form-group"><label>السبب</label><input class="form-input" name="raison" maxlength="120" required></div>
+   <button class="btn btn-gold" type="submit">حيّد</button>
+  </form>
+ </details>
+ @endif
  @endif
 </div>
 <div class="card">
