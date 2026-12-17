@@ -41,8 +41,8 @@ class StudentRegistrationFormTest extends TestCase
         $s = Student::first();
         $this->assertSame('2026-12-15', $s->date_inscription->toDateString());
         $inv = Payment::where('type', 'Mensualité')->first();
-        $this->assertSame('2026-12-15', $inv->details[0]['from']);           // billed from the 15th: periods 11-15 .. 26-end
-        $this->assertSame(4, $inv->details[0]['periods']);
+        $this->assertSame('2026-12-15', $inv->details[0]['from']);           // billed from the 15th: half the month
+        $this->assertSame(3, $inv->details[0]['periods']);   // 13-16 = half the month
         $this->assertSame(['2026-12-15'], PaymentTransaction::pluck('date')->map(fn ($d) => substr((string) $d, 0, 10))->all());
     }
 
