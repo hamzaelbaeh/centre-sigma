@@ -91,16 +91,18 @@ class SessionBilling
             ->whereDate('date', '>=', $since->toDateString())->count();
     }
 
-    /** Called after attendance is saved. 2nd unpaid session => alert + temporary suspension. */
+    /**
+     * Called after attendance is saved. 2nd unpaid session => an alert in the bell, nothing more
+     * (owner, 2026-12-20: no automatic suspension; the staff decides). One alert per student and due month.
+     */
     public static function checkAfterAttendance(Student $student): void
     {
         if ($student->statut !== 'Actif') return;
         if (self::unpaidAttended($student) < 2) return;
-        $student->update(['statut' => self::SUSPENDED, 'suspendu_at' => now()]);
-        StudentAlert::create([
-            'student_id' => $student->id, 'type' => 'second_unpaid',
-            'message' => $student->full_name.' حضر الحصة الثانية وما خلّصش — تم توقيفه مؤقتاً',
-        ]);
+        $due = self::oldestDue($student);
+        $message = $student->full_name.' حضر جوج حصص أو كثر وباقي عليه فاتورة '.$due->periode.' — تنبيه فقط، بلا توقيف';
+        if (StudentAlert::where('student_id', $student->id)->where('type', 'second_unpaid')->where('message', $message)->exists()) return;
+        StudentAlert::create(['student_id' => $student->id, 'type' => 'second_unpaid', 'message' => $message]);
     }
 
     /** Called after a payment: if nothing is due anymore, reactivate. */

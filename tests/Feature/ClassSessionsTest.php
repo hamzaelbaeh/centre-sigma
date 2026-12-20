@@ -197,4 +197,41 @@ class ClassSessionsTest extends TestCase
         $this->assertTrue($s->fresh()->isCancelled());
         $this->assertCount(0, SessionReminders::for($u));
     }
+
+    public function test_recurring_sessions_from_class_start_with_past_ones_counted_as_recorded(): void
+    {
+        $u = $this->admin();
+        $c = $this->classWith(1); // starts 2026-12-01
+        $this->actingAs($u)->post(route('sessions.recurring'), [
+            'class_id' => $c->id, 'jours' => [6, 7], 'debut' => '18:30', 'fin' => '20:00',
+            'du' => '2026-11-01', 'au' => '2026-12-20', 'passees_faites' => 1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        // Saturdays and Sundays from 1/12 (class start) to 20/12: 5,6,12,13,19,20.
+        $dates = ClassSession::orderBy('date')->pluck('date')->map(fn ($d) => $d->toDateString())->all();
+        $this->assertSame(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20'], $dates);
+        $this->assertSame(4, ClassSession::whereNotNull('attendance_taken_at')->count()); // over before Wed 16/12 20:00
+        $this->assertSame(0, Attendance::count());
+        $this->assertSame(0, SessionReminders::attendance($u)->count());
+
+        // Again: nothing duplicated.
+        $this->post(route('sessions.recurring'), [
+            'class_id' => $c->id, 'jours' => [6, 7], 'debut' => '18:30', 'fin' => '20:00', 'du' => '2026-12-01', 'au' => '2026-12-20',
+        ]);
+        $this->assertSame(6, ClassSession::count());
+    }
+
+    public function test_unpaid_student_present_twice_gets_an_alert_not_a_suspension(): void
+    {
+        $u = $this->admin();
+        $c = $this->classWith(1);
+        $st = $c->students()->first();
+        \App\Models\Payment::create(['student_id' => $st->id, 'type' => 'Mensualité', 'montant' => 150, 'paye' => 0, 'periode' => '2026-12', 'statut' => 'Non payé']);
+        foreach (['2026-12-14', '2026-12-15'] as $d) {
+            $s = ClassSession::create(['class_id' => $c->id, 'date' => $d, 'debut' => '17:00', 'fin' => '18:00']);
+            $this->actingAs($u)->post(route('sessions.attendance.store', $s), ['records' => [$st->id => ['status' => 'present']]]);
+        }
+        $this->assertSame('Actif', $st->fresh()->statut);
+        $this->assertSame(1, \App\Models\StudentAlert::where('student_id', $st->id)->count());
+    }
 }
