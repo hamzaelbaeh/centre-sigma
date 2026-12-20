@@ -383,6 +383,15 @@ class StudentController extends Controller
         return back()->with('success', 'تحيّد الرصيد الزايد.');
     }
 
+    /** Spread the student's credit over the unpaid months again, oldest month first (totals unchanged). */
+    public function rebalanceCredit(Student $student)
+    {
+        $changes = PeriodBilling::rebalanceCredit($student);
+        if (!$changes) return back()->with('success', 'الخلاص ديجا مرتب: ما تبدل والو.');
+        $txt = collect($changes)->map(fn ($c) => $c['periode'].': '.number_format($c['before'], 2, ',', '.').' ← '.number_format($c['after'], 2, ',', '.'))->implode(' · ');
+        return back()->with('success', 'ترتب الخلاص من الشهر القديم: '.$txt);
+    }
+
     public function cancelPayments(Request $request, Student $student)
     {
         $data = $request->validate([

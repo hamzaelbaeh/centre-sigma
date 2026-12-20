@@ -281,6 +281,37 @@ class PeriodBilling
         return ['changed' => true, 'old' => $old ? (float) $old->montant : null, 'new' => $new ? (float) $new->montant : 0.0];
     }
 
+    /**
+     * Spread a student's credit (advances and overpaid invoices) over the open monthly invoices again,
+     * OLDEST month first. Cash paid on an invoice stays on it; only the credit part (credit_in) moves.
+     * Totals never change: what the student paid and still owes stay the same, only which month shows it.
+     * @return array<int, array{periode:string, before:float, after:float}> invoices whose paid amount changed
+     */
+    public static function rebalanceCredit(Student $student): array
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($student) {
+            $all = Payment::where('student_id', $student->id)->where('statut', '!=', 'Annulé')->lockForUpdate()->get();
+            $pool = round((float) $all->sum('credit_out'), 2);
+            $changes = [];
+            $invoices = $all->where('type', 'Mensualité')->sortBy(fn ($p) => $p->periode.'-'.str_pad((string) $p->id, 9, '0', STR_PAD_LEFT));
+            foreach ($invoices as $p) {
+                $cash = round((float) $p->transactions()->sum('montant') - (float) $p->credit_out, 2);
+                $cash = max(0, min($cash, (float) $p->montant));
+                $use = round(max(0, min((float) $p->montant - $cash, $pool)), 2);
+                $pool = round($pool - $use, 2);
+                $paye = round($cash + $use, 2);
+                if (abs($paye - (float) $p->paye) > 0.005 || abs($use - (float) $p->credit_in) > 0.005) {
+                    $changes[] = ['periode' => $p->periode, 'before' => (float) $p->paye, 'after' => $paye];
+                    $p->credit_in = $use;
+                    $p->paye = $paye;
+                    $p->refreshStatut();
+                    $p->save();
+                }
+            }
+            return $changes;
+        });
+    }
+
     /** Students that can be invoiced (suspended "Suspendu"/withdrawn/etc. are never invoiced). */
     private static function billableStudents()
     {

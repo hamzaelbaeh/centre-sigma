@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/advance', [StudentController::class, 'recordAdvance'])->name('students.advance');
     Route::post('students/{student}/payments/correct', [StudentController::class, 'correctPayment'])->middleware('admin')->name('students.payments.correct');
     Route::post('students/{student}/credit/remove', [StudentController::class, 'removeCredit'])->middleware('admin')->name('students.credit.remove');
+    Route::post('students/{student}/credit/rebalance', [StudentController::class, 'rebalanceCredit'])->middleware('admin')->name('students.credit.rebalance');
     Route::post('students/{student}/rebill', [StudentController::class, 'rebillMonth'])->name('students.rebill');
     Route::post('students/{student}/discounts', [StudentController::class, 'storeDiscount'])->name('students.discounts.store');
     Route::delete('students/{student}/discounts/{override}', [StudentController::class, 'destroyDiscount'])->name('students.discounts.destroy');
