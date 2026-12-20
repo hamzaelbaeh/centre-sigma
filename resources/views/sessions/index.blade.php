@@ -98,4 +98,29 @@
     </form>
 </div>
 </div>
+
+<div class="card" style="margin-top:16px">
+    <h3>برمج حصص كل سيمانة</h3>
+    <form method="POST" action="{{ route('sessions.recurring') }}">@csrf
+        <div class="form-row">
+            <div class="form-group"><label>القسم <span class="req">*</span></label>
+                <select class="form-select" style="width:100%" name="class_id" required>
+                    @foreach($classes as $c)<option value="{{ $c->id }}" @selected(old('class_id', $classId) == $c->id)>{{ $c->nom }}{{ $c->date_debut ? ' (من '.$c->date_debut->format('d/m').')' : '' }}</option>@endforeach
+                </select></div>
+            <div class="form-group"><label>من <span class="req">*</span></label><input class="form-input" style="width:100%" type="time" name="debut" value="{{ old('debut', '18:30') }}" required></div>
+            <div class="form-group"><label>حتى <span class="req">*</span></label><input class="form-input" style="width:100%" type="time" name="fin" value="{{ old('fin', '20:00') }}" required></div>
+        </div>
+        <div class="form-group"><label>الأيام <span class="req">*</span></label>
+            <div style="display:flex;gap:12px;flex-wrap:wrap">
+                @foreach($days as $i => $d)<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="jours[]" value="{{ $i + 1 }}" @checked(in_array($i + 1, old('jours', [])))> {{ $d }}</label>@endforeach
+            </div></div>
+        <div class="form-row">
+            <div class="form-group"><label>من نهار <span class="req">*</span></label><input class="form-input" style="width:100%" type="date" name="du" value="{{ old('du', $week->toDateString()) }}" required></div>
+            <div class="form-group"><label>حتى نهار <span class="req">*</span></label><input class="form-input" style="width:100%" type="date" name="au" value="{{ old('au', $week->copy()->addDays(27)->toDateString()) }}" required></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" name="passees_faites" value="1" @checked(old('passees_faites'))> الحصص اللي فاتو نحسبوهم مسجلين (ما يطلعوش فالجرس)</label>
+        <p class="muted" style="font-size:12.5px">ما كيتزادش اللي ديجا كاين، وما كيبداش قبل تاريخ بداية القسم.</p>
+        <button class="btn btn-gold" type="submit">برمج</button>
+    </form>
+</div>
 @endsection

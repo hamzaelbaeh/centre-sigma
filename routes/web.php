@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::get('sessions', [ClassSessionController::class, 'index'])->name('sessions.index');
     Route::post('sessions', [ClassSessionController::class, 'store'])->name('sessions.store');
     Route::post('sessions/from-timetable', [ClassSessionController::class, 'fromTimetable'])->name('sessions.from_timetable');
+    Route::post('sessions/recurring', [ClassSessionController::class, 'recurring'])->name('sessions.recurring');
     Route::post('sessions/{session}/cancel', [ClassSessionController::class, 'cancel'])->name('sessions.cancel');
     Route::delete('sessions/{session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
     Route::get('sessions/{session}/attendance', [ClassSessionController::class, 'attendance'])->name('sessions.attendance');

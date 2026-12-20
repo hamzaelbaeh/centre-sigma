@@ -109,6 +109,63 @@ class ClassSessionController extends Controller
             : 'ما تزادت حتى حصة: يا إما ما كاين والو فالجدول الأسبوعي، يا إما الحصص ديجا كاينين.');
     }
 
+    /**
+     * Repeat a class's sessions on given weekdays and hours between two dates (skips existing ones and
+     * days before the class start). Optionally, sessions already over count as recorded, so old weeks
+     * entered after the fact do not fill the bell.
+     */
+    public function recurring(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'class_id' => 'required|exists:classes,id',
+            'jours' => 'required|array|min:1',
+            'jours.*' => 'integer|between:1,7',
+            'debut' => 'required|date_format:H:i',
+            'fin' => 'required|date_format:H:i|after:debut',
+            'du' => 'required|date',
+            'au' => 'required|date|after_or_equal:du',
+            'passees_faites' => 'nullable|boolean',
+        ]);
+        $class = $user->visibleClasses()->whereKey($data['class_id'])->firstOrFail();
+        $from = Carbon::parse($data['du'], ClassSession::TZ)->startOfDay();
+        $to = Carbon::parse($data['au'], ClassSession::TZ)->startOfDay();
+        if ($from->diffInDays($to) > 400) {
+            return back()->withInput()->withErrors(['au' => 'المدة طويلة بزاف (أكثر من عام).']);
+        }
+        if ($class->date_debut && $from->lt($class->date_debut)) $from = Carbon::parse($class->date_debut->toDateString(), ClassSession::TZ);
+        $jours = array_map('intval', $data['jours']);
+        $markPast = $request->boolean('passees_faites');
+        $now = ClassSession::localNow();
+
+        $created = 0;
+        $past = 0;
+        for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+            if (! in_array($d->dayOfWeekIso, $jours, true)) continue;
+            $date = $d->toDateString();
+            if (ClassSession::where('class_id', $class->id)->whereDate('date', $date)->where('debut', 'like', $data['debut'].'%')->exists()) continue;
+            $session = ClassSession::create([
+                'class_id' => $class->id,
+                'subject_id' => $class->subject?->id,
+                'teacher_id' => $user->isTeacher() ? $user->teacher_id : $class->teacher_id,
+                'date' => $date,
+                'debut' => $data['debut'],
+                'fin' => $data['fin'],
+                'salle' => $class->salle,
+                'statut' => ClassSession::PREVUE,
+                'created_by' => $user->id,
+            ]);
+            if ($markPast && $session->isOver($now)) {
+                $session->update(['attendance_taken_at' => now()]);
+                $past++;
+            }
+            $created++;
+        }
+        $msg = 'تبرمجو '.$created.' ديال الحصص لـ'.$class->nom.'.';
+        if ($past) $msg .= ' منهم '.$past.' فاتو وتحسبو مسجلين.';
+        return redirect()->route('sessions.index', ['class_id' => $class->id])->with('success', $msg);
+    }
+
     public function cancel(Request $request, ClassSession $session)
     {
         $this->authorizeSession($request, $session);
