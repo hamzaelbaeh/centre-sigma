@@ -16,6 +16,7 @@
     </div>
 </div>
 
+@include('push._button')
 <form class="filters card" method="GET">
     <input type="hidden" name="semaine" value="{{ $week->toDateString() }}">
     <select name="class_id" onchange="this.form.submit()">

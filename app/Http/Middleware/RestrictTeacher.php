@@ -14,7 +14,7 @@ class RestrictTeacher
 {
     /** Route names a teacher may open. */
     public const ALLOWED = [
-        'sessions.*', 'reminders.index', 'logout', 'locale.switch', 'login',
+        'sessions.*', 'reminders.index', 'push.*', 'logout', 'locale.switch', 'login',
     ];
 
     public function handle(Request $request, Closure $next): Response

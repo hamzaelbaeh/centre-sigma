@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             \App\Http\Middleware\EnsureUserIsActive::class,
             \App\Http\Middleware\RestrictTeacher::class,
+            \App\Http\Middleware\PushTick::class,
         ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
