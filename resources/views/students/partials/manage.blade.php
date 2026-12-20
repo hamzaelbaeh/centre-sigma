@@ -6,6 +6,12 @@
   <button class="btn btn-ghost" type="submit">{{ __('Recalculer la facture du mois') }}</button>
   <span class="muted" style="font-size:12px">{{ __('Après un changement de matières ou de classe (ex. matière retirée).') }}</span>
  </form>
+ @if(auth()->user()->isAdmin())
+ <form method="POST" action="{{ route('students.credit.rebalance', $student) }}" style="margin-top:10px" onsubmit="return confirm('نرتبو الخلاص ديال هاد التلميذ من الشهر القديم للجديد؟ المجموع ما كيتبدلش.');">@csrf
+  <button class="btn btn-ghost" type="submit">رتّب الخلاص من الشهر القديم</button>
+  <span class="muted" style="font-size:12px">الفلوس اللي خلص (التسبيق) كتمشي للشهر القديم هو الأول. المجموع المؤدى والباقي ما كيتبدلوش.</span>
+ </form>
+ @endif
  @php $priceOverrides = \App\Services\Discounts::overrides($student); @endphp
  <details style="margin-top:10px" @if($priceOverrides->isNotEmpty()) open @endif>
   <summary style="cursor:pointer;font-weight:700">{{ __('Réduction (nouveau prix d’une matière)') }}</summary>
