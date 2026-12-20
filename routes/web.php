@@ -86,6 +86,8 @@ Route::middleware('auth')->group(function () {
     Route::post('sessions', [ClassSessionController::class, 'store'])->name('sessions.store');
     Route::post('sessions/from-timetable', [ClassSessionController::class, 'fromTimetable'])->name('sessions.from_timetable');
     Route::post('sessions/recurring', [ClassSessionController::class, 'recurring'])->name('sessions.recurring');
+    Route::post('push/subscribe', [\App\Http\Controllers\PushController::class, 'subscribe'])->name('push.subscribe');
+    Route::post('push/unsubscribe', [\App\Http\Controllers\PushController::class, 'unsubscribe'])->name('push.unsubscribe');
     Route::post('sessions/{session}/cancel', [ClassSessionController::class, 'cancel'])->name('sessions.cancel');
     Route::delete('sessions/{session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
     Route::get('sessions/{session}/attendance', [ClassSessionController::class, 'attendance'])->name('sessions.attendance');

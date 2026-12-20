@@ -4,6 +4,7 @@
 <div class="page-head"><div><h1>الإشعارات</h1></div>
 <div class="actions"><a class="btn btn-ghost" href="{{ route('sessions.index') }}">الحصص</a></div></div>
 
+@include('push._button')
 <div class="card">
 @if($reminders->isEmpty())
     <p class="muted">ما كاين حتى إشعار. جميع الحصص مبرمجة والغياب مسجل.</p>
