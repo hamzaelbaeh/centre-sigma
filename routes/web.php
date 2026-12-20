@@ -4,6 +4,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceSheetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassController;
+use App\Http\Controllers\ClassSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DocumentController;
@@ -79,6 +80,16 @@ Route::middleware('auth')->group(function () {
     Route::get('timetable', [TimetableController::class, 'index'])->name('timetable.index');
     Route::post('timetable', [TimetableController::class, 'store'])->name('timetable.store');
     Route::delete('timetable/{timetable}', [TimetableController::class, 'destroy'])->name('timetable.destroy');
+
+    // Dated class sessions + attendance per session + reminders (bell). Open to every user; teachers see their own classes only.
+    Route::get('sessions', [ClassSessionController::class, 'index'])->name('sessions.index');
+    Route::post('sessions', [ClassSessionController::class, 'store'])->name('sessions.store');
+    Route::post('sessions/from-timetable', [ClassSessionController::class, 'fromTimetable'])->name('sessions.from_timetable');
+    Route::post('sessions/{session}/cancel', [ClassSessionController::class, 'cancel'])->name('sessions.cancel');
+    Route::delete('sessions/{session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
+    Route::get('sessions/{session}/attendance', [ClassSessionController::class, 'attendance'])->name('sessions.attendance');
+    Route::post('sessions/{session}/attendance', [ClassSessionController::class, 'saveAttendance'])->name('sessions.attendance.store');
+    Route::get('reminders', [ClassSessionController::class, 'reminders'])->name('reminders.index');
 
     Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');

@@ -30,6 +30,7 @@
             ['route'=>'teachers.index','label'=>__('Enseignants'),'match'=>'teachers.*'],
             ['route'=>'subjects.index','label'=>__('Matières'),'match'=>'subjects.*'],
             ['route'=>'timetable.index','label'=>__('Emploi du temps'),'match'=>'timetable.*'],
+            ['teacher'=>true,'route'=>'sessions.index','label'=>'الحصص والغياب','match'=>'sessions.*'],
             ['route'=>'attendance.index','label'=>__('Présences'),'match'=>'attendance.*'],
         ]],
         ['group' => __('FINANCES'), 'items' => [
@@ -56,6 +57,7 @@
     ];
     $isAdmin = auth()->user()?->isAdmin() ?? false;
     $seesTotals = auth()->user()?->seesTotals() ?? false;
+    $isTeacher = auth()->user()?->isTeacher() ?? false;
 @endphp
 <div class="app {{ app()->getLocale()==='ar' ? 'is-rtl' : '' }}">
     <aside class="sidebar{{ app()->getLocale()==='ar' ? ' is-rtl' : '' }}" id="sidebar">
@@ -79,6 +81,7 @@
                         <div class="nav-group-title">{{ $section['group'] }}</div>
                     @endif
                     @foreach($section['items'] as $item)
+                        @continue($isTeacher && empty($item['teacher']))
                         @continue(!empty($item['admin']) && !$isAdmin)
                         @continue(!empty($item['totals']) && !$seesTotals)
                         <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['match']) ? 'active' : '' }}">
@@ -97,8 +100,12 @@
                 <a href="{{ route('locale.switch', 'fr') }}" class="lang-btn {{ $locale==='fr' ? 'active' : '' }}" title="Français">FR</a>
                 <a href="{{ route('locale.switch', 'ar') }}" class="lang-btn {{ $locale==='ar' ? 'active' : '' }}" title="العربية">AR</a>
             </div>
-            @php $alertCount = \Illuminate\Support\Facades\Schema::hasTable('student_alerts') ? \App\Models\StudentAlert::whereNull('read_at')->count() : 0; @endphp
-            @if($seesTotals)<a href="{{ route('payments.stats') }}#alerts" title="الإشعارات" style="position:relative;font-size:20px;text-decoration:none;margin:0 8px">🔔@if($alertCount)<span style="position:absolute;top:-6px;right:-10px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px">{{ $alertCount }}</span>@endif</a>@endif
+            @php
+                $reminderCount = \App\Services\SessionReminders::count(auth()->user());
+                $alertCount = ($seesTotals && \Illuminate\Support\Facades\Schema::hasTable('student_alerts')) ? \App\Models\StudentAlert::whereNull('read_at')->count() : 0;
+                $bellCount = $reminderCount + $alertCount;
+            @endphp
+            <a href="{{ route('reminders.index') }}" title="الإشعارات" style="position:relative;font-size:20px;text-decoration:none;margin:0 8px">🔔@if($bellCount)<span style="position:absolute;top:-6px;right:-10px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px">{{ $bellCount }}</span>@endif</a>
             <div class="user-chip">
                 <div class="avatar">{{ strtoupper(substr(auth()->user()->name ?? 'A',0,1)) }}</div>
                 <div style="font-size:12.5px;line-height:1.2">
