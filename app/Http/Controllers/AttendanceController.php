@@ -18,7 +18,7 @@ class AttendanceController extends Controller
         $subjectId = $request->get('subject_id');
 
         $students = $classId
-            ? Student::with('parents')->where('class_id', $classId)->whereIn('statut',['Actif', \App\Services\SessionBilling::SUSPENDED])->orderBy('nom')->get()
+            ? Student::with('parents')->where(fn ($w) => $w->where('class_id', $classId)->orWhereHas('schoolClasses', fn ($q) => $q->where('classes.id', $classId)))->whereIn('statut',['Actif', \App\Services\SessionBilling::SUSPENDED])->orderBy('nom')->get()
             : collect();
 
         $existing = Attendance::whereDate('date', $date)

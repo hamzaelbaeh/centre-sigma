@@ -22,6 +22,7 @@ class UserController extends Controller
             'username'=>'required|string|unique:users,username',
             'name'=>'required|string',
             'role'=>['nullable', Rule::in(User::ROLES)],
+            'teacher_id'=>'nullable|exists:teachers,id',
             'password'=>'required|string|min:8',
             'is_active'=>'nullable|boolean',
         ]);
@@ -40,6 +41,7 @@ class UserController extends Controller
             'username'=>['required','string',Rule::unique('users')->ignore($user->id)],
             'name'=>'required|string',
             'role'=>['nullable', Rule::in(User::ROLES)],
+            'teacher_id'=>'nullable|exists:teachers,id',
             'password'=>'nullable|string|min:8',
             'is_active'=>'nullable|boolean',
         ]);

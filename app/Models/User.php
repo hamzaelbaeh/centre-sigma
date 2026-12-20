@@ -13,7 +13,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     protected $fillable = [
-        'username', 'name', 'email', 'password', 'role', 'is_active',
+        'username', 'name', 'email', 'password', 'role', 'teacher_id', 'is_active',
     ];
 
     protected $hidden = [
@@ -56,6 +56,30 @@ class User extends Authenticatable
     public function seesTotals(): bool
     {
         return $this->isAdmin() || in_array($this->role, self::TOTALS_ROLES, true);
+    }
+
+    /** Teacher accounts only reach their own classes' sessions and attendance. */
+    public const TEACHER_ROLE = 'Enseignant';
+
+    public function isTeacher(): bool
+    {
+        return $this->role === self::TEACHER_ROLE && ! in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
+    public function teacher(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Teacher::class);
+    }
+
+    /** Classes this user may manage sessions and attendance for. */
+    public function visibleClasses(): \Illuminate\Database\Eloquent\Builder
+    {
+        $q = SchoolClass::query()->orderBy('nom');
+        if (! $this->isTeacher()) return $q;
+        $tid = $this->teacher_id;
+        if (! $tid) return $q->whereRaw('1 = 0');
+        return $q->where(fn ($w) => $w->where('teacher_id', $tid)
+            ->orWhereIn('id', ClassSession::where('teacher_id', $tid)->select('class_id')));
     }
 
     /** Per-request memo for isAdmin()'s safety-valve query. */
