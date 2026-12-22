@@ -145,6 +145,43 @@
  </form>
  @endif
 </div>
+@php
+  $cancelledInvoices = $student->payments()->where('type', 'Mensualité')->where('statut', 'Annulé')->orderByDesc('periode')->get();
+  $activeMonths = $student->payments()->where('type', 'Mensualité')->where('statut', '!=', 'Annulé')->pluck('periode')->all();
+@endphp
+@if($cancelledInvoices->isNotEmpty())
+<div class="card" style="margin-top:14px">
+ <h3>{{ __('Factures annulées') }}</h3>
+ <p class="muted" style="margin-bottom:10px">{{ __('Rétablir remet la facture avec son montant et recalcule son statut. Impossible si le mois a déjà une autre facture active.') }}</p>
+ <div class="table-wrap">
+ <table class="data">
+  <thead><tr><th>{{ __('PÉRIODE') }}</th><th>{{ __('MONTANT') }}</th><th>{{ __('PAYÉ') }}</th><th></th></tr></thead>
+  <tbody>
+  @foreach($cancelledInvoices as $pay)
+   @php $hasActive = in_array($pay->periode, $activeMonths, true); @endphp
+   <tr>
+    <td class="ltr-num">{{ $pay->periode }}</td>
+    <td class="ltr-num">{{ number_format($pay->montant,2,',',' ') }}</td>
+    <td class="ltr-num">{{ number_format($pay->paye,2,',',' ') }}</td>
+    <td>
+     @if($hasActive)
+      <span class="badge badge-gray">{{ __('Mois déjà facturé') }}</span>
+     @else
+      <form method="POST" action="{{ route('students.payments.restore', $student) }}" style="margin:0"
+            onsubmit="return confirm(@json(__('Rétablir la facture :periode ?', ['periode' => $pay->periode])));">
+       @csrf
+       <input type="hidden" name="payment_id" value="{{ $pay->id }}">
+       <button class="btn btn-sm btn-outline" type="submit">{{ __('Rétablir') }}</button>
+      </form>
+     @endif
+    </td>
+   </tr>
+  @endforeach
+  </tbody>
+ </table>
+ </div>
+</div>
+@endif
 <div class="card" style="margin-top:14px">
  <h3>{{ __('Séances du mois — correction manuelle') }} ({{ \App\Services\MonthlyReport::monthLabel($periode) }})</h3>
  <p class="muted" style="margin-bottom:10px">{{ __('Séances comptées du début du mois (ou de l\'inscription) jusqu\'à aujourd\'hui, pour information. La facturation se fait par périodes et ne dépend plus du nombre de séances.') }}</p>

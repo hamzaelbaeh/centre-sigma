@@ -677,5 +677,14 @@
   "Rappel de paiement — français": "تذكير بالأداء — بالفرنسية",
   "Absence — darija": "الغياب — بالدارجة",
   "Absence — français": "الغياب — بالفرنسية",
-  "Enregistrer les messages": "حفظ الرسائل"
+  "Enregistrer les messages": "حفظ الرسائل",
+  "Factures annulées": "الفواتير الملغية",
+  "Rétablir remet la facture avec son montant et recalcule son statut. Impossible si le mois a déjà une autre facture active.": "«رجّع» كترجع الفاتورة بالمبلغ ديالها وكتحسب الحالة من جديد. ما كتخدمش إلا كان الشهر فيه ديجا فاتورة أخرى خدامة.",
+  "Mois déjà facturé": "الشهر فيه ديجا فاتورة",
+  "Rétablir la facture :periode ?": "واش نرجعو الفاتورة ديال :periode؟",
+  "Rétablir": "رجّع",
+  "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.": "هاد الشهر فيه ديجا فاتورة أخرى خدامة: إلا رجعنا هادي غادي يتحسب مرتين.",
+  "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.": "هاد الفاتورة كان فيها خلاص تحول لرصيد ملي تلغات: ما يمكنش ترجع من هنا.",
+  "Facture :periode rétablie (:montant DH) — statut : :statut.": "رجعات الفاتورة ديال :periode (:montant درهم) — الحالة: :statut.",
+  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "الرصيد اللي تخلصات بيه هاد الفاتورة تستعمل فبلاصة أخرى: ما يمكنش ترجع من هنا."
 }

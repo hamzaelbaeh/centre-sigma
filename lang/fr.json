@@ -677,5 +677,14 @@
   "Rappel de paiement — français": "Rappel de paiement — français",
   "Absence — darija": "Absence — darija",
   "Absence — français": "Absence — français",
-  "Enregistrer les messages": "Enregistrer les messages"
+  "Enregistrer les messages": "Enregistrer les messages",
+  "Factures annulées": "Factures annulées",
+  "Rétablir remet la facture avec son montant et recalcule son statut. Impossible si le mois a déjà une autre facture active.": "Rétablir remet la facture avec son montant et recalcule son statut. Impossible si le mois a déjà une autre facture active.",
+  "Mois déjà facturé": "Mois déjà facturé",
+  "Rétablir la facture :periode ?": "Rétablir la facture :periode ?",
+  "Rétablir": "Rétablir",
+  "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.": "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.",
+  "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.": "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.",
+  "Facture :periode rétablie (:montant DH) — statut : :statut.": "Facture :periode rétablie (:montant DH) — statut : :statut.",
+  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici."
 }

@@ -439,6 +439,55 @@ class StudentController extends Controller
         return back()->with('success', __(':n facture(s) annulée(s).', ['n' => $cancelled]));
     }
 
+    /**
+     * Undo the cancellation of ONE monthly invoice of this student: same amount, status recomputed
+     * (Non payé / Partiel / Soldé). Touches no other student and no other invoice.
+     * Refused when the month already has another active invoice (no double billing), or when cash
+     * received on it was moved to credit at cancellation (that credit may already be used).
+     */
+    public function restorePayment(Request $request, Student $student)
+    {
+        $data = $request->validate(['payment_id' => ['required', 'integer']]);
+
+        $result = DB::transaction(function () use ($data, $student) {
+            $p = Payment::whereKey($data['payment_id'])->where('student_id', $student->id)
+                ->where('type', 'Mensualité')->where('statut', 'Annulé')->lockForUpdate()->first();
+            if (!$p) return ['error' => __('Facture introuvable.')];
+
+            $other = Payment::where('student_id', $student->id)->where('type', 'Mensualité')
+                ->where('periode', $p->periode)->where('statut', '!=', 'Annulé')
+                ->whereKeyNot($p->id)->lockForUpdate()->exists();
+            if ($other) {
+                return ['error' => __('Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.')];
+            }
+
+            $cash = round((float) $p->transactions()->sum('montant'), 2);
+            if ($cash > 0.005) {
+                return ['error' => __('Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.')];
+            }
+
+            // Credit used on it went back to the student's pool at cancellation; it must still be there.
+            $creditIn = round((float) $p->credit_in, 2);
+            if ($creditIn > 0.005 && SessionBilling::availableCredit($student) + 0.005 < $creditIn) {
+                return ['error' => __('Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.')];
+            }
+
+            $p->statut = 'Non payé';     // leave "Annulé" first, then recompute from paye/montant
+            $p->refreshStatut();
+            return ['ok' => $p];
+        });
+
+        if (isset($result['error'])) {
+            return back()->withErrors(['payment_id' => $result['error']]);
+        }
+        $p = $result['ok'];
+        return back()->with('success', __('Facture :periode rétablie (:montant DH) — statut : :statut.', [
+            'periode' => $p->periode,
+            'montant' => number_format((float) $p->montant, 2, ',', ' '),
+            'statut' => __($p->statut),
+        ]));
+    }
+
     public function destroy(Student $student)
     {
         // Deleting cascades to payments and their transactions, which would silently rewrite past revenue.
