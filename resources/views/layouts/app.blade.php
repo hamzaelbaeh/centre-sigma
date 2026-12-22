@@ -73,6 +73,7 @@
                 <strong>{{ $appSettings->nom_etablissement ?? 'NOOR ACADEMY' }}</strong>
                 <span>{{ $appSettings->sous_titre ?? 'SOUTIEN SCOLAIRE' }}</span>
             </div>
+            <button type="button" class="sidebar-close" data-nav-close aria-label="إغلاق القائمة">✕</button>
         </div>
         <nav style="padding:8px 0 20px;flex:1">
             @foreach($nav as $section)
@@ -93,9 +94,11 @@
         </nav>
         <div class="sidebar-footer">{{ __('Année scolaire') }} {{ $yearLabel }}</div>
     </aside>
+    <div class="nav-backdrop" data-nav-close></div>
     <div class="main">
         <header class="topbar">
-            <span class="pill gold">{{ $yearLabel }}</span>
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="القائمة" aria-controls="sidebar" aria-expanded="false">☰</button>
+            <span class="pill gold topbar-year">{{ $yearLabel }}</span>
             <div class="lang-toggle">
                 <a href="{{ route('locale.switch', 'fr') }}" class="lang-btn {{ $locale==='fr' ? 'active' : '' }}" title="Français">FR</a>
                 <a href="{{ route('locale.switch', 'ar') }}" class="lang-btn {{ $locale==='ar' ? 'active' : '' }}" title="العربية">AR</a>
@@ -108,7 +111,7 @@
             <a href="{{ route('reminders.index') }}" title="الإشعارات" style="position:relative;font-size:20px;text-decoration:none;margin:0 8px">🔔@if($bellCount)<span style="position:absolute;top:-6px;right:-10px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px">{{ $bellCount }}</span>@endif</a>
             <div class="user-chip">
                 <div class="avatar">{{ strtoupper(substr(auth()->user()->name ?? 'A',0,1)) }}</div>
-                <div style="font-size:12.5px;line-height:1.2">
+                <div class="user-chip-text" style="font-size:12.5px;line-height:1.2">
                     <strong>{{ auth()->user()->name ?? __('Administrateur') }}</strong><br>
                     <span class="muted">{{ auth()->user()->role ?? '' }}</span>
                 </div>
@@ -133,6 +136,30 @@
         </div>
     </div>
 </div>
+<script>
+(function () {
+    // Mobile menu: ☰ opens the sidebar as a drawer; backdrop / ✕ / Esc / a link closes it.
+    var body = document.body, toggle = document.getElementById('navToggle');
+    function setOpen(open) {
+        body.classList.toggle('nav-open', open);
+        if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    if (toggle) toggle.addEventListener('click', function () { setOpen(!body.classList.contains('nav-open')); });
+    document.querySelectorAll('[data-nav-close], .sidebar .nav-link').forEach(function (el) {
+        el.addEventListener('click', function () { setOpen(false); });
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+
+    // Wide tables scroll sideways inside their own box instead of stretching the whole page.
+    document.querySelectorAll('.content table').forEach(function (t) {
+        if (t.closest('.table-wrap, .tt-scroll')) return;
+        var w = document.createElement('div');
+        w.className = 'table-wrap';
+        t.parentNode.insertBefore(w, t);
+        w.appendChild(t);
+    });
+})();
+</script>
 @stack('scripts')
 </body>
 </html>
