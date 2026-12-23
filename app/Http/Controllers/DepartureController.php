@@ -11,7 +11,11 @@ class DepartureController extends Controller
     public function index()
     {
         $departures = Departure::with('student.schoolClass')->orderByDesc('date_sortie')->paginate(25);
-        return view('departures.index', compact('departures'));
+        // what each student really still owes today (open invoices only, cancelled ones excluded)
+        $ids = $departures->pluck('student_id')->filter()->unique()->all();
+        $dues = $ids ? Payment::whereIn('student_id', $ids)->activeDue()
+            ->selectRaw('student_id, SUM(montant - paye) as r')->groupBy('student_id')->pluck('r', 'student_id')->all() : [];
+        return view('departures.index', compact('departures', 'dues'));
     }
 
     public function create()
@@ -34,7 +38,7 @@ class DepartureController extends Controller
         ]);
         $solde = 0;
         if (!empty($data['student_id'])) {
-            $solde = Payment::where('student_id',$data['student_id'])->selectRaw('SUM(montant-paye) as r')->value('r') ?? 0;
+            $solde = Payment::where('student_id',$data['student_id'])->activeDue()->selectRaw('SUM(montant-paye) as r')->value('r') ?? 0;
             Student::where('id',$data['student_id'])->update(['statut'=>$data['statut']]);
         }
         $data['solde_du'] = $solde;
