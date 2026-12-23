@@ -159,6 +159,7 @@ Route::middleware('auth')->group(function () {
         Route::delete("years/{year}", [YearController::class, "destroy"])->name("years.destroy");
 
         Route::resource("users", UserController::class)->except(["show"]);
+        Route::get("activite", [\App\Http\Controllers\ActivityController::class, "index"])->name("activity.index");
 
         Route::get("settings", [SettingController::class, "index"])->name("settings.index");
         Route::post("settings", [SettingController::class, "update"])->name("settings.update");

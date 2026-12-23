@@ -52,6 +52,7 @@
             ['route'=>'documents.index','label'=>__('Documents'),'match'=>'documents.*'],
             ['totals'=>true,'route'=>'reports.index','label'=>__('Rapports'),'match'=>'reports.*'],
             ['admin'=>true,'route'=>'users.index','label'=>__('Utilisateurs'),'match'=>'users.*'],
+            ['admin'=>true,'route'=>'activity.index','label'=>'حركات المستخدمين','match'=>'activity.*'],
             ['admin'=>true,'route'=>'settings.index','label'=>__('Paramètres'),'match'=>'settings.*'],
         ]],
     ];

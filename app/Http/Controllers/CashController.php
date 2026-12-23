@@ -7,7 +7,8 @@ use Illuminate\Http\Request;
 
 /**
  * "My cash register": every cash entry recorded by a user, so the owner can find with each person
- * exactly what they collected. A secretary only sees her own; admins can pick any user.
+ * exactly what they collected. A secretary only sees her own; admins can pick any user, see what each
+ * user collected over the period, and the total per student.
  */
 class CashController extends Controller
 {
@@ -17,17 +18,48 @@ class CashController extends Controller
         $ready = PaymentTransaction::ensureUserColumn();
         $canPick = $me->seesTotals();
         $userId = $canPick && $request->filled('user') ? (int) $request->input('user') : $me->id;
+
+        // period: du/au when given, else the chosen month (default: this month)
         $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->input('mois')) ? $request->input('mois') : now()->format('Y-m');
-        $from = $month.'-01';
-        $to = \Carbon\Carbon::parse($from)->endOfMonth()->toDateString();
+        $from = $this->date($request->input('du')) ?? $month.'-01';
+        $to = $this->date($request->input('au')) ?? \Carbon\Carbon::parse($month.'-01')->endOfMonth()->toDateString();
+        if ($to < $from) [$from, $to] = [$to, $from];
 
         $base = fn () => PaymentTransaction::query()->when($ready, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->whereRaw('1 = 0'));
         $rows = $base()->with('payment.student')->whereBetween('date', [$from, $to])->orderByDesc('date')->orderByDesc('id')->get();
         $today = (float) $base()->whereDate('date', today())->sum('montant');
-        $monthTotal = (float) $rows->sum('montant');
+        $periodTotal = (float) $rows->sum('montant');
+
+        // total per student over the period (corrections included, so it matches what is really in hand)
+        $byStudent = $rows->groupBy(fn ($t) => $t->payment?->student_id ?? 0)->map(fn ($g) => [
+            'name' => $g->first()->payment?->student?->full_name ?? '—',
+            'count' => $g->count(),
+            'months' => $g->map(fn ($t) => $t->payment?->periode)->filter()->unique()->sort()->implode('، '),
+            'total' => (float) $g->sum('montant'),
+        ])->sortByDesc('total')->values();
+
+        // admins: what every user collected over the same period
+        $perUser = collect();
+        if ($canPick && $ready) {
+            $sums = PaymentTransaction::whereBetween('date', [$from, $to])->selectRaw('user_id, SUM(montant) as total, COUNT(*) as n')
+                ->groupBy('user_id')->get()->keyBy('user_id');
+            $perUser = User::orderBy('name')->get(['id', 'name', 'username'])->map(fn ($u) => [
+                'user' => $u, 'total' => (float) ($sums[$u->id]->total ?? 0), 'count' => (int) ($sums[$u->id]->n ?? 0),
+            ])->filter(fn ($r) => $r['count'] > 0 || $r['user']->id === $userId)->values();
+            if (isset($sums[null]) || isset($sums[''])) {
+                $s = $sums[null] ?? $sums[''];
+                $perUser->push(['user' => null, 'total' => (float) $s->total, 'count' => (int) $s->n]);
+            }
+        }
+
         $users = $canPick ? User::orderBy('name')->get(['id', 'name', 'username']) : collect();
         $viewed = $userId === $me->id ? $me : User::find($userId);
 
-        return view('cash.index', compact('rows', 'today', 'monthTotal', 'month', 'users', 'userId', 'viewed', 'canPick', 'ready'));
+        return view('cash.index', compact('rows', 'today', 'periodTotal', 'month', 'from', 'to', 'users', 'userId', 'viewed', 'canPick', 'ready', 'byStudent', 'perUser'));
+    }
+
+    private function date($v): ?string
+    {
+        return is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
     }
 }
