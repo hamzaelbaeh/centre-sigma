@@ -402,17 +402,59 @@ img, video, canvas, svg { max-width: 100%; }
   .tab { white-space: nowrap; }
 }
 
-/* Timetable: grid + add form side by side, room view */
-.tt-layout { display:grid; grid-template-columns: minmax(0,1fr) 320px; gap:16px; align-items:start; }
-.tt-grid .slot { font-size:12px; line-height:1.45; }
-.tt-grid .slot .slot-time { display:block; font-weight:700; color:#0b1f4d; white-space:nowrap; direction:ltr; unicode-bidi:isolate; text-align:end; }
+/* Timetable: full-width grid, add form folded above it, one colour per level */
+.tt-toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
+.tt-filters { display:flex; flex-wrap:wrap; gap:8px; }
+.tt-filters select { min-width:180px; }
+.tt-add { flex:1 1 100%; }
+.tt-add > summary { list-style:none; cursor:pointer; display:inline-block; }
+.tt-add > summary::-webkit-details-marker { display:none; }
+.tt-add:not([open]) { flex:0 0 auto; }
+.tt-add[open] > summary { margin-bottom:12px; }
+.tt-add-body { border-top:1px solid var(--border); padding-top:12px; }
+.tt-add-form { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:10px 12px; align-items:end; }
+.tt-add-form .form-group { margin:0; }
+.tt-add-form .form-select, .tt-add-form .form-input { width:100%; }
+.tt-add-form .tt-wide { grid-column: span 2; }
+.tt-add-form .tt-submit .btn { width:100%; }
+.tt-head { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.tt-head h3 { margin:0; }
+.tt-legend { display:flex; flex-wrap:wrap; gap:6px; }
+.tt-chip { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; border:1px solid transparent; }
+.tt-grid { table-layout:fixed; font-size:12.5px; }
+.tt-grid th, .tt-grid td { min-width:0; padding:6px; }
+.tt-grid thead th { background:#0b1f4d; color:#fff; font-weight:600; text-align:center; padding:10px 6px; }
+.tt-grid .tt-day { width:90px; background:#f1f5f9; color:#0b1f4d; font-weight:700; text-align:center; vertical-align:middle; white-space:nowrap; }
+.tt-grid thead .tt-day { background:#0b1f4d; color:#fff; }
+.tt-grid .slot { position:relative; font-size:12.5px; line-height:1.5; padding:7px 9px; margin-bottom:6px; border-radius:8px; border-inline-start:4px solid var(--cat, #94a3b8); background:var(--cat-bg, #f1f5f9); }
+.tt-grid .slot:last-child { margin-bottom:0; }
+.tt-grid .slot strong { display:block; font-size:12.5px; color:#0f172a; }
+.tt-grid .slot .slot-time { display:block; font-weight:700; color:var(--cat, #0b1f4d); white-space:nowrap; direction:ltr; unicode-bidi:isolate; text-align:end; }
 html:not([dir="rtl"]) .tt-grid .slot .slot-time { text-align:start; }
-.tt-grid .slot .slot-line { display:block; }
-.tt-grid .slot form { margin-top:4px; }
-.tt-rooms th:first-child { white-space:nowrap; }
-.tt-rooms tr.tt-empty-day td, .tt-rooms tr.tt-empty-day th { background:#fafafa; }
-@media (max-width: 900px) { .tt-layout { grid-template-columns: 1fr; } }
-@media print { .tt-form, .filters, .tt-grid .slot form { display:none !important; } .tt-layout { grid-template-columns: 1fr; } }
+.tt-grid .slot .slot-line { display:block; color:#475569; }
+.tt-grid .slot .slot-room { font-size:11.5px; }
+.tt-grid .slot form { position:absolute; top:4px; inset-inline-end:4px; margin:0; }
+.slot-del { border:0; background:transparent; color:#94a3b8; cursor:pointer; font-size:12px; line-height:1; padding:3px 5px; border-radius:6px; opacity:0; transition:opacity .15s; }
+.tt-grid .slot:hover .slot-del, .slot-del:focus { opacity:1; }
+.slot-del:hover { background:#fee2e2; color:#991b1b; }
+@media (hover: none) { .slot-del { opacity:1; } }
+.tt-rooms tr.tt-empty-day td { background:#fafafa; }
+.tt-rooms tr.tt-empty-day .tt-day { color:#94a3b8; }
+.cat-bac2 { --cat:#6d28d9; --cat-bg:#f3e8ff; }
+.cat-bac1 { --cat:#1d4ed8; --cat-bg:#dbeafe; }
+.cat-college { --cat:#15803d; --cat-bg:#dcfce7; }
+.cat-suivi { --cat:#b45309; --cat-bg:#fef3c7; }
+.cat-francais { --cat:#be123c; --cat-bg:#ffe4e6; }
+.cat-primaire { --cat:#c2410c; --cat-bg:#ffedd5; }
+.cat-quran { --cat:#0f766e; --cat-bg:#ccfbf1; }
+.cat-autre { --cat:#475569; --cat-bg:#f1f5f9; }
+.tt-chip[class*="cat-"] { background:var(--cat-bg); color:var(--cat); border-color:var(--cat); }
+@media (max-width: 900px) { .tt-add-form .tt-wide { grid-column: auto; } .tt-grid { table-layout:auto; } .tt-grid th, .tt-grid td { min-width:120px; } }
+@media print {
+  .tt-toolbar, .slot-del, .page-head .actions { display:none !important; }
+  .tt-grid .slot { -webkit-print-color-adjust:exact; print-color-adjust:exact; break-inside:avoid; }
+  .tt-grid thead th { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
 
 /* «حركات المستخدمين» */
 .activity td { vertical-align:top; }

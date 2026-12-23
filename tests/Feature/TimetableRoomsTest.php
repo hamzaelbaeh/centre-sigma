@@ -68,4 +68,28 @@ class TimetableRoomsTest extends TestCase
         $this->actingAs($u)->post(route('timetable.store'), $this->slot(['jour' => 'Dimanche']))->assertSessionHas('success');
         $this->actingAs($u)->post(route('timetable.store'), $this->slot(['jour' => 'Funday']))->assertSessionHasErrors('jour');
     }
+
+    public function test_each_level_gets_its_colour(): void
+    {
+        $mk = function (string $nom, array $levels, ?string $subject = null) {
+            $c = SchoolClass::create(['nom' => $nom]);
+            $c->syncLevels($levels);
+            if ($subject) $c->setSubject(\App\Models\Subject::firstOrCreate(['nom' => $subject])->id);
+            return $c->fresh();
+        };
+        $cat = fn ($c) => \App\Http\Controllers\TimetableController::category($c);
+        $this->assertSame('bac2', $cat($mk('فيزياء 2 باك', ['2ème bac'], 'الفيزياء')));
+        $this->assertSame('bac1', $cat($mk('فيزياء 1 باك', ['1ère bac'], 'الفيزياء')));
+        $this->assertSame('college', $cat($mk('فرنسية اعدادي', ['1ère année collège', '2ème année collège'], 'اللغة الفرنسية')));
+        $this->assertSame('suivi', $cat($mk('123 تتبع', ['1ère année primaire'], 'التتبع اليومي للدروس')));
+        $this->assertSame('francais', $cat($mk('123 فرنسية', ['1ère année primaire'], 'اللغة الفرنسية')));
+        $this->assertSame('quran', $cat($mk('القران الكريم', ['Maternelle', '3ème année primaire'], 'القرآن الكريم')));
+        $this->assertSame('bac2', $cat($mk('الثانية بكالوريا رياضيات', [])));
+
+        $u = $this->user();
+        $c = SchoolClass::where('nom', 'فيزياء 2 باك')->first();
+        $this->actingAs($u)->post(route('timetable.store'), ['class_id' => $c->id, 'jour' => 'Mardi', 'debut' => '18:30', 'fin' => '20:00', 'salle' => 'القاعة 3']);
+        $this->actingAs($u)->get(route('timetable.index', ['vue' => 'salle']))->assertOk()
+            ->assertSee('slot cat-bac2', false)->assertSee('tt-chip cat-bac2', false)->assertSee('الثانية باك');
+    }
 }
