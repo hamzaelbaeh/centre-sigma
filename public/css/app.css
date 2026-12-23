@@ -401,3 +401,15 @@ img, video, canvas, svg { max-width: 100%; }
   .tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
   .tab { white-space: nowrap; }
 }
+
+/* Timetable: grid + add form side by side, room view */
+.tt-layout { display:grid; grid-template-columns: minmax(0,1fr) 320px; gap:16px; align-items:start; }
+.tt-grid .slot { font-size:12px; line-height:1.45; }
+.tt-grid .slot .slot-time { display:block; font-weight:700; color:#0b1f4d; white-space:nowrap; direction:ltr; unicode-bidi:isolate; text-align:end; }
+html:not([dir="rtl"]) .tt-grid .slot .slot-time { text-align:start; }
+.tt-grid .slot .slot-line { display:block; }
+.tt-grid .slot form { margin-top:4px; }
+.tt-rooms th:first-child { white-space:nowrap; }
+.tt-rooms tr.tt-empty-day td, .tt-rooms tr.tt-empty-day th { background:#fafafa; }
+@media (max-width: 900px) { .tt-layout { grid-template-columns: 1fr; } }
+@media print { .tt-form, .filters, .tt-grid .slot form { display:none !important; } .tt-layout { grid-template-columns: 1fr; } }

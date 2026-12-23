@@ -686,5 +686,18 @@
   "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.": "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.",
   "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.": "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.",
   "Facture :periode rétablie (:montant DH) — statut : :statut.": "Facture :periode rétablie (:montant DH) — statut : :statut.",
-  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici."
+  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.",
+  "Vue par salle": "Vue par salle",
+  "Emploi du temps des salles": "Emploi du temps des salles",
+  "Sans salle": "Sans salle",
+  "Aucun créneau pour le moment. Ajoutez le premier avec le formulaire.": "Aucun créneau pour le moment. Ajoutez le premier avec le formulaire.",
+  "Cette salle est déjà occupée à cette heure : :classe (:debut-:fin).": "Cette salle est déjà occupée à cette heure : :classe (:debut-:fin).",
+  "Supprimer ce créneau ?": "Supprimer ce créneau ?",
+  "Lundi": "Lundi",
+  "Mardi": "Mardi",
+  "Mercredi": "Mercredi",
+  "Jeudi": "Jeudi",
+  "Vendredi": "Vendredi",
+  "Samedi": "Samedi",
+  "Dimanche": "Dimanche"
 }
