@@ -9,7 +9,7 @@
 @forelse($departures as $d)
 <tr>
 <td>{{ $d->display_name }}</td><td>{{ $d->date_sortie->format('d/m/Y') }}</td><td>{{ $d->student?->schoolClass?->nom }}</td>
-<td>{{ $d->raison }}</td><td>{{ $d->destination }}</td><td>{{ number_format($d->solde_du,2,',',' ') }}</td><td>{{ $d->documents_remis }}</td><td>{{ $d->statut }}</td>
+<td>{{ $d->raison }}</td><td>{{ $d->destination }}</td><td>{{ number_format($d->student_id ? (float) ($dues[$d->student_id] ?? 0) : (float) $d->solde_du, 2, ',', ' ') }}</td><td>{{ $d->documents_remis }}</td><td>{{ $d->statut }}</td>
 <td><form method="POST" action="{{ route('departures.destroy',$d) }}" onsubmit="return confirm(@json(__('Retirer ?')))">@csrf @method('DELETE')<button class="btn btn-sm btn-danger">{{ __('Supprimer') }}</button></form></td>
 </tr>
 @empty<tr><td colspan="9" class="empty">{{ __('Aucune sortie enregistrée') }}</td></tr>@endforelse
