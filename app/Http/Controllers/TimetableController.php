@@ -16,42 +16,48 @@ class TimetableController extends Controller
 
     public function index(Request $request)
     {
-        $view = $request->get('vue', 'classe');
-        if (! in_array($view, ['classe', 'enseignant', 'salle'], true)) $view = 'classe';
-        $classId = $request->get('class_id');
-        $teacherId = $request->get('teacher_id');
+        // layout: by room (default) or by hour; filters are all optional and combine
+        $view = $request->get('vue', 'salle');
+        if (! in_array($view, ['salle', 'heure'], true)) $view = 'salle';
+        $classId = $request->integer('class_id') ?: null;
+        $teacherId = $request->integer('teacher_id') ?: null;
+        $salle = trim((string) $request->get('salle', '')) ?: null;
+        $date = is_string($request->get('date')) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $request->get('date')) ? $request->get('date') : null;
+
         $classes = SchoolClass::with(['classLevels', 'subjects'])->orderBy('nom')->get();
         $classCat = $classes->mapWithKeys(fn ($c) => [$c->id => self::category($c)])->all();
         $teachers = Teacher::where('statut','Actif')->orderBy('nom')->get();
         $subjects = Subject::orderBy('nom')->get();
         $jours = self::JOURS;
 
-        $slotsQ = TimetableSlot::with(['schoolClass','subject','teacher']);
-        if ($view === 'salle') {
-            // every slot of the week, grouped by room
-        } elseif ($view === 'enseignant' && $teacherId) {
-            $slotsQ->where('teacher_id', $teacherId);
-        } elseif ($view === 'enseignant') {
-            $slotsQ->whereRaw('1 = 0');
-        } elseif ($classId) {
-            $slotsQ->where('class_id', $classId);
-        } elseif ($classes->first()) {
-            $classId = $classes->first()->id;
-            $slotsQ->where('class_id', $classId);
+        // a date shows the real sessions of that week (الحصص), otherwise the weekly timetable
+        $week = null;
+        $weekDates = [];
+        if ($date) {
+            $week = TimetableSnapshot::weekStart(\Carbon\Carbon::parse($date));
+            foreach ($jours as $i => $j) $weekDates[$j] = $week->copy()->addDays($i);
+            $slots = \App\Models\ClassSession::with(['schoolClass.subjects', 'subject', 'teacher'])
+                ->whereBetween('date', [$week->toDateString(), $week->copy()->addDays(6)->toDateString()])
+                ->when($classId, fn ($q) => $q->where('class_id', $classId))
+                ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
+                ->orderBy('date')->orderBy('debut')->get()
+                ->each(fn ($s) => $s->setAttribute('jour', $jours[$s->date->dayOfWeekIso - 1]));
+        } else {
+            $slots = TimetableSlot::with(['schoolClass.subjects','subject','teacher'])
+                ->when($classId, fn ($q) => $q->where('class_id', $classId))
+                ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
+                ->orderBy('debut')->get();
         }
-        $slots = $slotsQ->orderBy('debut')->get();
+        if ($salle !== null) $slots = $slots->filter(fn ($s) => trim((string) $s->salle) === $salle)->values();
 
-        // rooms: the rooms table plus every room name already typed on a slot
         $rooms = $this->roomNames();
-        // room view columns: the rooms actually used in the timetable (all known rooms while it is still empty)
         $used = $slots->pluck('salle')->map(fn ($r) => trim((string) $r))->filter()->unique()->sort(SORT_NATURAL)->values();
-        $roomCols = $used->isNotEmpty() ? $used : $rooms;
-        if ($view === 'salle' && $slots->contains(fn ($s) => trim((string) $s->salle) === '')) $roomCols->push('');
+        $roomCols = $salle !== null ? collect([$salle]) : ($used->isNotEmpty() ? $used : $rooms);
+        if ($salle === null && $slots->contains(fn ($s) => trim((string) $s->salle) === '')) $roomCols->push('');
 
-        // Sunday only shows when something happens on Sunday (or in the room view, which shows the whole week)
-        if ($view !== 'salle' && ! $slots->contains('jour', 'Dimanche')) $jours = array_slice($jours, 0, 6);
+        $filtered = $classId || $teacherId || $salle;
 
-        return view('timetable.index', compact('slots','classCat','classes','teachers','subjects','jours','view','classId','teacherId','rooms','roomCols'));
+        return view('timetable.index', compact('slots','classCat','classes','teachers','subjects','jours','view','classId','teacherId','salle','date','week','weekDates','rooms','roomCols','filtered'));
     }
 
     public function store(Request $request)

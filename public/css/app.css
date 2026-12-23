@@ -461,3 +461,13 @@ html:not([dir="rtl"]) .tt-grid .slot .slot-time { text-align:start; }
 .activity .nowrap { white-space:nowrap; }
 .activity-changes { font-size:12.5px; line-height:1.6; }
 .activity-changes .old { text-decoration:line-through; color:#991b1b; }
+
+/* Timetable filters + real week */
+.tt-filters { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:10px 12px; align-items:end; width:100%; }
+.tt-f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin:0; }
+.tt-f .form-select, .tt-f .form-input { width:100%; }
+.tt-f-btns { flex-direction:row; gap:8px; }
+.tt-grid thead small { font-weight:400; opacity:.8; }
+.tt-grid .slot.slot-cancelled { opacity:.55; }
+.tt-grid .slot.slot-cancelled strong, .tt-grid .slot.slot-cancelled .slot-time { text-decoration:line-through; }
+.slot-flag { display:inline-block; margin-top:3px; font-size:11px; font-weight:700; color:#991b1b; background:#fee2e2; border-radius:6px; padding:1px 6px; }
