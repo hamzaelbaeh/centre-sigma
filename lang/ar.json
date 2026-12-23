@@ -699,5 +699,17 @@
   "Jeudi": "الخميس",
   "Vendredi": "الجمعة",
   "Samedi": "السبت",
-  "Dimanche": "الأحد"
+  "Dimanche": "الأحد",
+  "Affichage": "طريقة العرض",
+  "Vue par heure": "عرض حسب الساعة",
+  "Toutes les classes": "كل الأقسام",
+  "Tous les enseignants": "كل الأساتذة",
+  "Toutes les salles": "كل القاعات",
+  "Tout afficher": "بيّن كلشي",
+  "Séances de la semaine": "حصص السيمانة",
+  "Emploi du temps de la semaine": "استعمال الزمن ديال السيمانة",
+  "Du :du au :au, d'après les séances programmées (annulées barrées).": "من :du حتى :au، حسب الحصص المبرمجة (الملغاة مشطبة).",
+  "Toutes les classes, tous les jours.": "كل الأقسام، كل الأيام.",
+  "Filtré": "مفلتر",
+  "Annulée": "ملغاة"
 }

@@ -699,5 +699,17 @@
   "Jeudi": "Jeudi",
   "Vendredi": "Vendredi",
   "Samedi": "Samedi",
-  "Dimanche": "Dimanche"
+  "Dimanche": "Dimanche",
+  "Affichage": "Affichage",
+  "Vue par heure": "Vue par heure",
+  "Toutes les classes": "Toutes les classes",
+  "Tous les enseignants": "Tous les enseignants",
+  "Toutes les salles": "Toutes les salles",
+  "Tout afficher": "Tout afficher",
+  "Séances de la semaine": "Séances de la semaine",
+  "Emploi du temps de la semaine": "Emploi du temps de la semaine",
+  "Du :du au :au, d'après les séances programmées (annulées barrées).": "Du :du au :au, d'après les séances programmées (annulées barrées).",
+  "Toutes les classes, tous les jours.": "Toutes les classes, tous les jours.",
+  "Filtré": "Filtré",
+  "Annulée": "Annulée"
 }

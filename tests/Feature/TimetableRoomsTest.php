@@ -92,4 +92,30 @@ class TimetableRoomsTest extends TestCase
         $this->actingAs($u)->get(route('timetable.index', ['vue' => 'salle']))->assertOk()
             ->assertSee('slot cat-bac2', false)->assertSee('tt-chip cat-bac2', false)->assertSee('الثانية باك');
     }
+
+    public function test_shows_everything_by_default_and_filters_by_class_teacher_room_and_date(): void
+    {
+        $u = $this->user();
+        $t1 = Teacher::create(['nom' => 'سلمى', 'prenom' => '', 'statut' => 'Actif', 'mode_paiement' => 'Mensuel', 'valeur_dh' => 0]);
+        $t2 = Teacher::create(['nom' => 'المتوكل', 'prenom' => '', 'statut' => 'Actif', 'mode_paiement' => 'Mensuel', 'valeur_dh' => 0]);
+        $a = SchoolClass::create(['nom' => 'فرنسية 456']);
+        $b = SchoolClass::create(['nom' => 'تتبع 123']);
+        $this->actingAs($u)->post(route('timetable.store'), ['class_id' => $a->id, 'teacher_id' => $t1->id, 'jour' => 'Lundi', 'debut' => '18:30', 'fin' => '20:00', 'salle' => 'القاعة 1']);
+        $this->actingAs($u)->post(route('timetable.store'), ['class_id' => $b->id, 'teacher_id' => $t2->id, 'jour' => 'Mardi', 'debut' => '18:30', 'fin' => '20:00', 'salle' => 'القاعة 2']);
+
+        foreach (['salle', 'heure'] as $vue) {
+            $this->actingAs($u)->get(route('timetable.index', ['vue' => $vue]))->assertOk()->assertSee('فرنسية 456')->assertSee('تتبع 123');
+        }
+        $this->actingAs($u)->get(route('timetable.index', ['teacher_id' => $t2->id]))->assertOk()->assertSee('تتبع 123')->assertDontSee('<strong>فرنسية 456</strong>', false);
+        $this->actingAs($u)->get(route('timetable.index', ['class_id' => $a->id]))->assertOk()->assertSee('<strong>فرنسية 456</strong>', false)->assertDontSee('<strong>تتبع 123</strong>', false);
+        $this->actingAs($u)->get(route('timetable.index', ['salle' => 'القاعة 2']))->assertOk()->assertSee('<strong>تتبع 123</strong>', false)->assertDontSee('<strong>فرنسية 456</strong>', false);
+
+        // a date: the real sessions of that week, cancelled ones marked
+        \App\Models\ClassSession::create(['class_id' => $a->id, 'teacher_id' => $t1->id, 'date' => '2026-12-22', 'debut' => '18:30', 'fin' => '20:00', 'salle' => 'القاعة 1', 'statut' => 'prevue']);
+        \App\Models\ClassSession::create(['class_id' => $b->id, 'teacher_id' => $t2->id, 'date' => '2026-12-23', 'debut' => '20:00', 'fin' => '21:30', 'salle' => 'القاعة 3', 'statut' => 'annulee']);
+        \App\Models\ClassSession::create(['class_id' => $b->id, 'teacher_id' => $t2->id, 'date' => '2026-12-30', 'debut' => '17:00', 'fin' => '18:00', 'salle' => 'القاعة 3', 'statut' => 'prevue']);
+        $this->actingAs($u)->get(route('timetable.index', ['date' => '2026-12-24']))->assertOk()
+            ->assertSee('22/12')->assertSee('27/12')->assertSee('20:00 - 21:30')->assertSee('slot-cancelled', false)
+            ->assertDontSee('17:00 - 18:00');
+    }
 }
