@@ -686,5 +686,18 @@
   "Ce mois a déjà une autre facture active : rétablir celle-ci la compterait deux fois.": "هاد الشهر فيه ديجا فاتورة أخرى خدامة: إلا رجعنا هادي غادي يتحسب مرتين.",
   "Cette facture avait des paiements, transformés en crédit à l’annulation : elle ne peut pas être rétablie ici.": "هاد الفاتورة كان فيها خلاص تحول لرصيد ملي تلغات: ما يمكنش ترجع من هنا.",
   "Facture :periode rétablie (:montant DH) — statut : :statut.": "رجعات الفاتورة ديال :periode (:montant درهم) — الحالة: :statut.",
-  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "الرصيد اللي تخلصات بيه هاد الفاتورة تستعمل فبلاصة أخرى: ما يمكنش ترجع من هنا."
+  "Le crédit utilisé par cette facture a déjà servi ailleurs : elle ne peut pas être rétablie ici.": "الرصيد اللي تخلصات بيه هاد الفاتورة تستعمل فبلاصة أخرى: ما يمكنش ترجع من هنا.",
+  "Vue par salle": "عرض حسب القاعة",
+  "Emploi du temps des salles": "استعمال الزمن ديال القاعات",
+  "Sans salle": "بلا قاعة",
+  "Aucun créneau pour le moment. Ajoutez le premier avec le formulaire.": "ما كاين حتى حصة فالجدول دابا. زيد الأولى من الاستمارة.",
+  "Cette salle est déjà occupée à cette heure : :classe (:debut-:fin).": "هاد القاعة مشغولة فهاد الوقت: :classe (:debut-:fin).",
+  "Supprimer ce créneau ?": "نحيدو هاد الحصة من الجدول؟",
+  "Lundi": "الاثنين",
+  "Mardi": "الثلاثاء",
+  "Mercredi": "الأربعاء",
+  "Jeudi": "الخميس",
+  "Vendredi": "الجمعة",
+  "Samedi": "السبت",
+  "Dimanche": "الأحد"
 }
