@@ -413,3 +413,9 @@ html:not([dir="rtl"]) .tt-grid .slot .slot-time { text-align:start; }
 .tt-rooms tr.tt-empty-day td, .tt-rooms tr.tt-empty-day th { background:#fafafa; }
 @media (max-width: 900px) { .tt-layout { grid-template-columns: 1fr; } }
 @media print { .tt-form, .filters, .tt-grid .slot form { display:none !important; } .tt-layout { grid-template-columns: 1fr; } }
+
+/* «حركات المستخدمين» */
+.activity td { vertical-align:top; }
+.activity .nowrap { white-space:nowrap; }
+.activity-changes { font-size:12.5px; line-height:1.6; }
+.activity-changes .old { text-decoration:line-through; color:#991b1b; }
