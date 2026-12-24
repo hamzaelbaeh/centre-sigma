@@ -40,7 +40,7 @@ class ClassController extends Controller
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
             'date_debut' => 'nullable|date',
-            'subject_id' => 'nullable|exists:subjects,id',
+            'subject_id' => 'required|exists:subjects,id',
         ]);
         $data['school_year_id'] = SchoolYear::active()?->id;
         $data['salle'] = null;
@@ -132,7 +132,7 @@ class ClassController extends Controller
             'teacher_id' => 'nullable|exists:teachers,id',
             'capacite' => 'nullable|integer|min:1',
             'date_debut' => 'nullable|date',
-            'subject_id' => 'nullable|exists:subjects,id',
+            'subject_id' => 'required|exists:subjects,id',
         ]);
         if (!empty($data['room_id'])) {
             $room = Room::find($data['room_id']);
