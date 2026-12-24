@@ -80,8 +80,8 @@ class PeriodBilling
 
     /**
      * For each subject, the class that teaches it among $classes (each class teaches ONE subject; a student is never in
-     * two classes of the same subject). Transition: a class whose subject was not chosen yet covers the subjects that no
-     * other class of the student teaches (the first such class given = the student's primary class).
+     * two classes of the same subject). A subject that none of the student's classes teaches is never invoiced, even when
+     * one of his classes has no subject chosen yet (that class bills nothing until its subject is set).
      * @param \Illuminate\Support\Collection<SchoolClass> $classes ordered, primary class first
      * @return array<int, ?SchoolClass> subject_id => class (null = no class teaches it => not invoiced)
      */
@@ -89,10 +89,9 @@ class PeriodBilling
     {
         $classes = collect($classes)->filter()->values();
         $classes->each(fn ($c) => $c->loadMissing('subjects'));
-        $legacy = $classes->first(fn ($c) => $c->subjects->isEmpty());
         $map = [];
         foreach ($subjectIds as $id) {
-            $map[(int) $id] = $classes->first(fn ($c) => $c->subjects->contains('id', (int) $id)) ?? $legacy;
+            $map[(int) $id] = $classes->first(fn ($c) => $c->subjects->contains('id', (int) $id));
         }
         return $map;
     }
