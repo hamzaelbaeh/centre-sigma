@@ -38,6 +38,10 @@
  <tr><td colspan="2" class="muted">{{ __('Aucune matière') }}</td></tr>
  @endforelse
  </tbody></table>
+ @foreach(\App\Services\SubjectSwitches::of($student) as $sw)
+ <p class="muted" dir="rtl" style="margin:6px 0 0">{{ $sw->oldSubject?->nom }} حتى <span class="ltr-num">{{ $sw->stop_on->format('d/m/Y') }}</span>، و{{ $sw->newSubject?->nom }} من <span class="ltr-num">{{ $sw->start_on->format('d/m/Y') }}</span></p>
+ @endforeach
+ @if($student->subjects->isNotEmpty())<p style="margin-top:8px"><a class="btn btn-sm btn-outline" href="{{ route('students.edit', $student) }}#subject-switch">تبديل مادة</a></p>@endif
  <p style="margin-top:8px"><strong>{{ __('Total mensuel estimé') }} :</strong> {{ number_format($student->monthlyFeeAmount(), 2, ',', ' ') }} DH</p>
 
  <h3>{{ __('Parents / Tuteurs') }}</h3>

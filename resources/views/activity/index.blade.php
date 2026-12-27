@@ -7,11 +7,12 @@
     $typeNames = ['Student' => 'تلميذ', 'ParentGuardian' => 'ولي أمر', 'Payment' => 'فاتورة', 'PaymentTransaction' => 'خلاص', 'Teacher' => 'أستاذ',
         'SchoolClass' => 'قسم', 'Subject' => 'مادة', 'ClassSession' => 'حصة', 'TimetableSlot' => 'استعمال الزمن', 'Expense' => 'مصروف', 'Fee' => 'ثمن',
         'TeacherPayroll' => 'أجرة أستاذ', 'Staff' => 'موظف', 'StaffPayroll' => 'أجرة موظف', 'User' => 'مستخدم', 'Departure' => 'خروج تلميذ',
-        'StudentPriceOverride' => 'ثمن خاص بتلميذ', 'SessionAdjustment' => 'تصحيح عدد الحصص', 'Setting' => 'الإعدادات'];
+        'StudentPriceOverride' => 'ثمن خاص بتلميذ', 'SubjectSwitch' => 'تبديل مادة', 'SessionAdjustment' => 'تصحيح عدد الحصص', 'Setting' => 'الإعدادات'];
     $fields = ['statut' => 'الحالة', 'montant' => 'المبلغ', 'paye' => 'المؤدى', 'periode' => 'الشهر', 'nom' => 'النسب', 'prenom' => 'الاسم',
         'telephone' => 'الهاتف', 'class_id' => 'القسم', 'teacher_id' => 'الأستاذ', 'student_id' => 'التلميذ', 'date' => 'التاريخ', 'mode' => 'الطريقة',
         'debut' => 'البداية', 'fin' => 'النهاية', 'salle' => 'القاعة', 'jour' => 'النهار', 'prix' => 'الثمن', 'remise' => 'التخفيض', 'note' => 'ملاحظة',
         'motif' => 'السبب', 'role' => 'الدور', 'is_active' => 'مفعّل', 'credit_in' => 'رصيد مستعمل', 'credit_out' => 'رصيد', 'full_amount' => 'المبلغ الكامل',
+        'old_subject_id' => 'المادة القديمة', 'new_subject_id' => 'المادة الجديدة', 'old_class_id' => 'القسم القديم', 'new_class_id' => 'القسم الجديد', 'old_prix' => 'الثمن القديم', 'new_prix' => 'الثمن الجديد', 'stop_on' => 'آخر نهار', 'start_on' => 'أول نهار',
         'categorie' => 'الصنف', 'description' => 'الوصف', 'reference' => 'المرجع', 'user_id' => 'المستخدم', 'payment_id' => 'الفاتورة'];
     $days = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
     $show = function ($v, $f = null) use ($names, $days) {

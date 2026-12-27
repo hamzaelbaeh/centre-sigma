@@ -69,6 +69,9 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/credit/rebalance', [StudentController::class, 'rebalanceCredit'])->middleware('admin')->name('students.credit.rebalance');
     Route::post('students/{student}/rebill', [StudentController::class, 'rebillMonth'])->name('students.rebill');
     Route::post('students/{student}/discounts', [StudentController::class, 'storeDiscount'])->name('students.discounts.store');
+    Route::get('students/{student}/subject-switch/preview', [StudentController::class, 'previewSubjectSwitch'])->name('students.switch.preview');
+    Route::post('students/{student}/subject-switch', [StudentController::class, 'storeSubjectSwitch'])->name('students.switch.store');
+    Route::delete('students/{student}/subject-switch/{switch}', [StudentController::class, 'destroySubjectSwitch'])->name('students.switch.destroy');
     Route::delete('students/{student}/discounts/{override}', [StudentController::class, 'destroyDiscount'])->name('students.discounts.destroy');
     Route::get('parents/search', [ParentController::class, 'search'])->name('parents.search');
     Route::get('parents/{parent}/children', [ParentController::class, 'children'])->name('parents.children');

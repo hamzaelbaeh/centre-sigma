@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\Teacher::class, \App\Models\SchoolClass::class, \App\Models\Subject::class, \App\Models\ClassSession::class,
             \App\Models\TimetableSlot::class, \App\Models\Expense::class, \App\Models\Fee::class, \App\Models\TeacherPayroll::class,
             \App\Models\Staff::class, \App\Models\StaffPayroll::class, \App\Models\User::class, \App\Models\Departure::class,
-            \App\Models\StudentPriceOverride::class, \App\Models\SessionAdjustment::class, \App\Models\Setting::class,
+            \App\Models\StudentPriceOverride::class, \App\Models\SubjectSwitch::class, \App\Models\SessionAdjustment::class, \App\Models\Setting::class,
         ] as $model) {
             $model::observe(\App\Observers\ActivityObserver::class);
         }
