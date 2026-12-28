@@ -101,14 +101,27 @@ class PeriodBillingFlowTest extends TestCase
         $this->assertNull(PeriodBilling::createInvoice($this->student([], '2026-11-01', [$math->id => 150]), '2026-11'));
     }
 
-    public function test_class_without_subject_yet_covers_the_student_subjects(): void
+    public function test_subject_without_its_own_class_is_never_invoiced(): void
     {
-        // transition for classes created before the subject field existed
+        // a class with no subject chosen does not cover the student's other subjects
         Carbon::setTestNow('2026-11-25');
         $math = $this->subject(150);
-        $legacy = $this->klass('Ancien groupe', '2026-11-16', null);
-        $s = $this->student([$legacy], '2026-11-02', [$math->id => 150]);
-        $this->assertEquals(75.0, (float) PeriodBilling::createInvoice($s, '2026-11')->montant); // from 16/11 = 3/6
+        $english = $this->subject(150);
+        $noSubject = $this->klass('Ancien groupe', '2026-11-16', null);
+        $this->assertNull(PeriodBilling::createInvoice($this->student([$noSubject], '2026-11-02', [$english->id => 150]), '2026-11'));
+
+        $mathClass = $this->klass('Maths', '2026-11-01', $math);
+        $s = $this->student([$mathClass, $noSubject], '2026-11-02', [$math->id => 150, $english->id => 150]);
+        $p = PeriodBilling::createInvoice($s, '2026-11');
+        $this->assertEquals(150.0, (float) $p->montant);              // math only
+        $this->assertEquals(0.0, $this->line($p, $english)['amount']); // English: no class teaches it
+    }
+
+    public function test_a_class_needs_a_subject(): void
+    {
+        $admin = User::create(['username' => 'adm2', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $this->actingAs($admin)->post(route('classes.store'), ['nom' => 'Sans matière'])->assertSessionHasErrors('subject_id');
+        $this->assertSame(0, \App\Models\SchoolClass::where('nom', 'Sans matière')->count());
     }
 
     public function test_changing_class_or_class_start_never_changes_existing_invoices(): void
