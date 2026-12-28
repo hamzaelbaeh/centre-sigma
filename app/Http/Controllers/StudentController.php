@@ -669,8 +669,74 @@ class StudentController extends Controller
             $months = [$student->date_inscription->format('Y-m')];
         }
         foreach ($months as $periode) {
+            if ($this->losesBilledSubject($student, (string) $periode)) continue;
             PeriodBilling::rebillMonth($student->fresh(), (string) $periode);
         }
+    }
+
+    /**
+     * A PAST invoice keeps a subject the student studied then, even when it is unticked today (it used to be cancelled,
+     * and what was still owed with it). Changing a subject with dates: SubjectSwitches. A wrong past invoice is
+     * cancelled by hand from the same page.
+     */
+    private function losesBilledSubject(Student $student, string $periode): bool
+    {
+        if ($periode >= now()->format('Y-m')) return false;
+        $inv = Payment::where('student_id', $student->id)->where('type', 'Mensualité')->where('periode', $periode)
+            ->where('statut', '!=', 'Annulé')->latest('id')->first();
+        $ids = fn ($lines) => collect($lines)->filter(fn ($l) => (float) ($l['amount'] ?? 0) > 0)->pluck('subject_id')->map(fn ($i) => (int) $i);
+        return $ids($inv?->details ?? [])->diff($ids(PeriodBilling::forStudent($student->fresh(), $periode)['lines']))->isNotEmpty();
+    }
+
+    /** Validated, unsaved change of subject from the form (stop date of the old subject, class and start date of the new one). */
+    private function subjectSwitchFrom(Request $request, Student $student): \App\Models\SubjectSwitch
+    {
+        $student->load('subjects');
+        $data = $request->validate([
+            'old_subject_id' => ['required', 'integer', \Illuminate\Validation\Rule::in($student->subjects->pluck('id')->all())],
+            'stop_on' => 'required|date|before_or_equal:today',
+            'new_class_id' => 'required|integer|exists:classes,id',
+            'start_on' => 'required|date|after_or_equal:stop_on',
+            'new_prix' => 'required|numeric|min:0',
+        ], ['stop_on.before_or_equal' => 'التبديل كيتسجل نهار التوقيف ولا من بعدو، ماشي من قبل.', 'start_on.after_or_equal' => 'بداية المادة الجديدة خاصها تكون نهار التوقيف ولا من بعدو.']);
+        $class = SchoolClass::with('subjects')->find($data['new_class_id']);
+        $new = $class->subjects->first();
+        $error = !$new ? 'هاد القسم ما محددة ليه حتى مادة.'
+            : ($student->subjects->contains('id', $new->id) ? 'التلميذ مسجل من قبل فهاد المادة.' : null);
+        if ($error) throw \Illuminate\Validation\ValidationException::withMessages(['new_class_id' => $error]);
+        $s = \App\Services\SubjectSwitches::make($student, (int) $data['old_subject_id'], $data['stop_on'], $class, $data['start_on'], (float) $data['new_prix']);
+        if (!$s->oldClass) throw \Illuminate\Validation\ValidationException::withMessages(['old_subject_id' => 'المادة القديمة ما عندها حتى قسم، يعني ما كتتفوترش. بدّلها من المواد لتحت.']);
+        $last = \App\Services\SubjectSwitches::of($student)->last();
+        $min = collect([$student->date_inscription, $last?->start_on])->filter()->max();
+        if ($min && $s->stop_on->lt($min->copy()->startOfDay())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['stop_on' => 'تاريخ التوقيف خاصو يكون من بعد '.$min->format('d/m/Y').' (التسجيل ولا آخر تبديل).']);
+        }
+        return $s;
+    }
+
+    /** AJAX: what each month will cost with this change (nothing is saved). */
+    public function previewSubjectSwitch(Request $request, Student $student)
+    {
+        return response()->json(\App\Services\SubjectSwitches::preview($student, $this->subjectSwitchFrom($request, $student)));
+    }
+
+    public function storeSubjectSwitch(Request $request, Student $student)
+    {
+        $s = $this->subjectSwitchFrom($request, $student);
+        $s->user_id = $request->user()?->id;
+        \App\Services\SubjectSwitches::apply($student, $s);
+        return back()->with('success', 'تبدلات المادة: '.$s->oldSubject?->nom.' ← '.$s->newSubject?->nom.'. الفواتير من شهر التوقيف تعاود الحساب ديالها، والشهور اللي قبل ما تقاسوش.');
+    }
+
+    /** Undo the last change of subject of this student. */
+    public function destroySubjectSwitch(Student $student, \App\Models\SubjectSwitch $switch)
+    {
+        abort_unless((int) $switch->student_id === (int) $student->id, 404);
+        if (\App\Services\SubjectSwitches::of($student)->last()?->id !== $switch->id) {
+            return back()->withErrors(['switch' => 'خاصك تلغي آخر تبديل هو الأول.']);
+        }
+        \App\Services\SubjectSwitches::undo($student, $switch);
+        return back()->with('success', 'تلغى التبديل ورجعات المادة القديمة.');
     }
 
     private function syncStudentSubjects(Student $student, array $subjectIds, array $subjectPrix): void

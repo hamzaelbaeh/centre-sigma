@@ -157,8 +157,14 @@ class PeriodBilling
 
     public static function forStudent(Student $student, string $periode): array
     {
-        $subjects = Discounts::apply($student, $periode, SessionBilling::studentSubjects($student));
-        return self::breakdown(self::studentClassIds($student), $subjects, $periode, $student->date_inscription);
+        return self::forStudentWith($student, $periode, SessionBilling::studentSubjects($student), self::studentClassIds($student), SubjectSwitches::of($student));
+    }
+
+    /** Same, with given subjects/classes/changes of subject (used to preview a change before saving it). */
+    public static function forStudentWith(Student $student, string $periode, array $subjects, array $classIds, $switches): array
+    {
+        $b = self::breakdown($classIds, Discounts::apply($student, $periode, $subjects), $periode, $student->date_inscription);
+        return SubjectSwitches::applyTo($b, $student, $switches, $periode);
     }
 
     /** Money split of an invoice: [paye, credit_out, credit_used] from amount owed, credit available and cash received. */
