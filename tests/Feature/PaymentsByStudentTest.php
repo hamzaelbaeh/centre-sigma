@@ -97,6 +97,28 @@ class PaymentsByStudentTest extends TestCase
         $this->assertSame(['2026-11' => 0.0, '2026-12' => 150.0], $this->paid($s));
     }
 
+    public function test_the_level_filter_takes_one_level_or_a_whole_cycle(): void
+    {
+        $a = $this->student('Alami', 'Sara', ['2026-12' => [150, 0]]); $a->update(['niveau_scolaire' => '1ère année primaire']);
+        $b = $this->student('Berrada', 'Omar', ['2026-12' => [150, 0]]); $b->update(['niveau_scolaire' => '5ème année primaire']);
+        $c = $this->student('Chafi', 'Ali', ['2026-12' => [150, 0]]); $c->update(['niveau_scolaire' => '2ème bac']);
+        $d = $this->student('Daoudi', 'Nora', ['2026-12' => [150, 0]]);
+        $seen = function (?string $niveau) use ($a, $b, $c, $d) {
+            $html = $this->get(route('payments.index', ['niveau' => $niveau]))->assertOk()->getContent();
+            return collect(compact('a', 'b', 'c', 'd'))->filter(fn ($s) => str_contains($html, 'id="s-'.$s->id.'"'))->keys()->implode('');
+        };
+        $this->assertSame('a', $seen('1ère année primaire'));
+        $this->assertSame('ab', $seen('Primaire'));
+        $this->assertSame('c', $seen('Lycée'));
+        $this->assertSame('d', $seen('-'));
+        $this->assertSame('', $seen('Collège'));
+        $this->assertSame('abcd', $seen(null));
+        $this->assertSame('abcd', $seen('nimporte'));
+        $csv = $this->actingAs(User::where('username', 'adm')->first())->get(route('payments.export', ['niveau' => '2ème bac']))->streamedContent();
+        $this->assertStringContainsString('Chafi', $csv);
+        $this->assertStringNotContainsString('Alami', $csv);
+    }
+
     public function test_a_teacher_cannot_record_and_the_export_follows_the_page(): void
     {
         $s = $this->student('Alami', 'Sara', ['2026-11' => [300, 0], '2026-12' => [150, 0]]);

@@ -141,6 +141,9 @@ class ExportController extends Controller
         if ($s = $request->get('q')) {
             $q->whereHas('student', fn ($w) => $w->named((string) $s));
         }
+        if (\App\Services\ClassNiveaux::filter($request->get('niveau')) !== null) {
+            $q->whereHas('student', fn ($w) => $w->ofLevel($request->get('niveau')));
+        }
 
         $headers = [
             'eleve', 'classe', 'type', 'periode', 'montant', 'paye', 'restant', 'statut',

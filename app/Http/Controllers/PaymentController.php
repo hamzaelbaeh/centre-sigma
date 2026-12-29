@@ -19,10 +19,12 @@ class PaymentController extends Controller
         $students = Student::with(['schoolClass', 'schoolClasses', 'payments' => fn ($q) => $shown($q)->orderBy('periode')->orderBy('id')])
             ->whereHas('payments', fn ($q) => $shown($q)->when($periode, fn ($w) => $w->where('periode', $periode)))
             ->when($request->get('q'), fn ($q, $s) => $q->named((string) $s))
+            ->ofLevel($request->get('niveau'))
             ->addSelect(['reste' => Payment::selectRaw('COALESCE(SUM(montant - paye), 0)')->whereColumn('student_id', 'students.id')->activeDue()])
             ->orderByDesc('reste')->orderBy('nom')->orderBy('id')
             ->paginate(30)->withQueryString();
 
+        $noLevel = Student::ofLevel('-')->whereHas('payments', $shown)->exists();
         $seesTotals = (bool) $request->user()?->seesTotals();
         // Monthly routine: pay from the 1st to the 7th. From the 8th, point to the list of late payers.
         $lateAlert = null;
@@ -36,7 +38,7 @@ class PaymentController extends Controller
         $total = PaymentTransaction::sum('montant');
         $remaining = Payment::notCancelled()->selectRaw('SUM(montant - paye) as r')->value('r') ?? 0;
 
-        return view('payments.index', compact('students','periode','today','month','total','remaining','seesTotals','lateAlert'));
+        return view('payments.index', compact('students','noLevel','periode','today','month','total','remaining','seesTotals','lateAlert'));
     }
 
     public function encaisser(Request $request, Payment $payment)

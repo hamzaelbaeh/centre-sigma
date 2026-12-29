@@ -41,6 +41,14 @@ class Student extends Model
         }
         return $q;
     }
+    /** $value as in ClassNiveaux::filter(); anything unknown filters nothing. */
+    public function scopeOfLevel($q, ?string $value)
+    {
+        $levels = \App\Services\ClassNiveaux::filter($value);
+        if ($levels === null) return $q;
+        return $q->where(fn ($w) => $w->whereIn('niveau_scolaire', array_filter($levels, fn ($l) => $l !== null))
+            ->when(in_array(null, $levels, true), fn ($n) => $n->orWhereNull('niveau_scolaire')));
+    }
     public function getFullNameAttribute(): string { return trim($this->nom.' '.$this->prenom); }
     public function schoolClass(): BelongsTo { return $this->belongsTo(SchoolClass::class, 'class_id'); }
     public function schoolClasses(): BelongsToMany

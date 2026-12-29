@@ -24,6 +24,13 @@ class ClassNiveaux
         ];
     }
 
+    /** Level filter of a list: one level, a whole cycle (key of groups()), or "-" for students without a level. Null = no such level. */
+    public static function filter(?string $value): ?array
+    {
+        if ($value === '-') return [null, ''];
+        return self::groups()[$value] ?? (in_array($value, self::all(), true) ? [$value] : null);
+    }
+
     public static function ordered(array $levels): array
     {
         $order = array_flip(self::all());
