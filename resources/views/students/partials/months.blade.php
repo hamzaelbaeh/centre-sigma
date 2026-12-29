@@ -1,63 +1,87 @@
 {{-- Month cards inside the student's card (App\Services\StudentMonths). Needs $cards, $classes, $rulePrice. --}}
 @php $money = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ','); @endphp
 @push('styles')
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-.months-block { margin-top:22px; scroll-margin-top:76px; }
-.months-block > h2 { margin:0; font-size:20px; }
-.months-block > p { margin:4px 0 14px; font-size:13.5px; }
-.months { display:grid; gap:18px; max-width:1080px; }
-.mc { padding:0; overflow:hidden; scroll-margin-top:76px; }
-.mc.is-edited { border-color:var(--gold); }
-.mc-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 18px; background:#f8fafc; border-bottom:1px solid var(--border); }
-.mc-head h2 { margin:0; font-size:19px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.mc-sum { display:flex; gap:22px; }
-.mc-sum div { font-size:12.5px; color:var(--muted); }
-.mc-sum strong { display:block; font-size:18px; color:var(--text); }
-.mc-sum .left strong { color:#991b1b; }
-.mc-body { padding:4px 18px 16px; }
-.ml { display:grid; grid-template-columns:minmax(130px,1.3fr) 150px 150px 100px 110px 160px; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid #f1f5f9; }
-.ml-name { font-size:15px; }
-.ml .form-input, .ml .form-select { width:100%; min-height:40px; }
+.months-block { --navy:#081f52; margin-top:28px; scroll-margin-top:76px; font-family:Alexandria, Inter, sans-serif; text-align:right; }
+.months-block .btn, .months-block input, .months-block select { font-family:inherit; }
+.months-block .ltr-num { font-variant-numeric:tabular-nums; }
+.months-block > h2 { margin:0 0 14px; font-size:21px; font-weight:700; color:var(--navy); }
+/* two cards a row, always filled: with an odd number of months the newest one takes the whole row */
+.months { display:grid; gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mc:first-child:nth-last-child(odd) { grid-column:1 / -1; }
+.mc { container-type:inline-size; display:flex; flex-direction:column; }
+.mc { padding:0; overflow:hidden; scroll-margin-top:76px; border-radius:16px; }
+.mc-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px 24px; padding:16px 22px; background:var(--navy); }
+.mc h3 { margin:0; font-size:19px; font-weight:700; color:#fff; }
+.mc-title { display:flex; gap:8px 10px; flex-wrap:wrap; align-items:center; }
+.mc-sum { display:flex; gap:26px; }
+.mc-sum div { font-size:12.5px; color:#bfd3f7; }
+.mc-sum strong { display:block; margin-top:3px; font-size:18px; font-weight:700; color:#fff; white-space:nowrap; }
+.mc-sum .left strong { color:var(--gold); }
+.tag { display:inline-block; padding:4px 11px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.tag-on { background:#dcfce7; color:#166534; } .tag-stop { background:#ffedd5; color:#9a3412; } .tag-off { background:#e2e8f0; color:#334155; }
+.tag-due { background:#fee2e2; color:#991b1b; } .tag-part { background:#fef3c7; color:#92400e; } .tag-hand { background:#dbeafe; color:#1e40af; }
+.mc-body { padding:4px 22px 20px; display:flex; flex-direction:column; flex:1; }
+.ml { display:grid; grid-template-columns:minmax(130px,1fr) repeat(2,minmax(140px,1fr)) minmax(100px,.7fr) minmax(150px,1fr) 185px; gap:16px; align-items:start; padding:18px 0; border-bottom:1px solid #e8edf4; font-size:14.5px; }
+.ml-name, .ml-x { align-self:center; }
+.ml-name { font-size:16px; } .ml-name strong { font-weight:700; }
+.ml-l { display:block; font-size:12px; color:#64748b; margin-bottom:6px; }
+.ml .form-input, .ml .form-select { width:100%; min-width:0; min-height:44px; font-size:14px; border-color:#94a3b8; }
 .ml .form-input:disabled { background:#f8fafc; color:var(--text); opacity:1; }
-.ml-l { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:500; }
-.ml-a small { display:block; color:var(--muted); font-size:12px; }
-.ml-skip { display:flex; gap:6px; align-items:center; font-size:12.5px; cursor:pointer; min-height:40px; }
-.ml.is-skip .ml-name, .ml.is-skip .ml-a strong { color:var(--muted); text-decoration:line-through; }
-.mc-none { color:var(--muted); padding:14px 0 6px; margin:0; }
-.mc-note { margin:12px 0 0; padding:10px 12px; border-radius:10px; font-size:13.5px; line-height:1.8; background:#fef9e7; color:#713f12; }
-.mc-pre { margin:12px 0 0; padding:10px 14px; border-radius:10px; background:#eff6ff; color:#1e3a8a; line-height:1.9; font-size:14px; }
+.ml small.is-on { color:#15803d; font-weight:600; } .ml small.is-stop { color:#b45309; font-weight:600; }
+.ml .btn { min-height:44px; }
+.ml small { display:block; margin-top:5px; font-size:12px; color:#64748b; }
+.ml-a strong { font-size:17px; font-weight:700; color:var(--navy); white-space:nowrap; }
+.six { display:inline-flex; gap:3px; vertical-align:middle; }
+.six b { width:9px; height:9px; border-radius:3px; background:#dbe3ee; }
+.six[data-six="6"] b, .six[data-six="5"] b:nth-child(-n+5), .six[data-six="4"] b:nth-child(-n+4), .six[data-six="3"] b:nth-child(-n+3), .six[data-six="2"] b:nth-child(-n+2), .six[data-six="1"] b:first-child { background:#2563eb; }
+.ml-skip { display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; min-height:44px; }
+.ml-skip input { width:18px; height:18px; }
+.ml.is-skip .ml-name, .ml.is-skip .ml-f { opacity:.55; } .ml.is-skip .six b { background:#dbe3ee !important; }
+.months-block [hidden] { display:none !important; }
+.mc-none { color:#64748b; padding:18px 0 4px; margin:0; }
+.mc-note, .mc-pre { margin:16px 0 0; padding:14px 16px; border-radius:12px; font-size:14px; line-height:1.9; }
+.mc-note { background:#fef9e7; color:#713f12; }
+.mc-pre { background:#eff6ff; color:#1e3a8a; } .mc-pre div:first-child { font-size:16px; font-weight:700; }
 .mc-pre.err { background:#fee2e2; color:#991b1b; }
-.mc-act { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; align-items:center; }
-.mc-act .btn { min-height:42px; }
+.mc-act { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; padding-top:18px; align-items:center; }
+.mc-act .btn { min-height:46px; padding-inline:20px; font-size:14px; }
 .mc-act form { margin:0; margin-inline-start:auto; }
-@media (max-width:900px) {
- .ml { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
- .ml .form-input { min-width:0; padding-inline:8px; }
- .ml-name, .ml-x { grid-column:1 / -1; }
- .mc-head, .mc-body { padding-inline:14px; }
- .mc-act form { margin-inline-start:0; }
+@container (max-width:820px) {
+ .ml { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px; }
+ .ml-name { grid-column:1; } .ml-x { grid-column:2; grid-row:1; justify-self:end; }
+ .ml-name:has(select) { grid-column:1 / -1; } .ml-name:has(select) ~ .ml-x { grid-column:1 / -1; grid-row:auto; }
+ .ml-skip { min-height:32px; font-size:12.5px; }
 }
+@container (max-width:640px) { .mc-sum { width:100%; justify-content:space-between; gap:10px; } }
+@container (max-width:480px) {
+ .mc-head, .mc-body { padding-inline:16px; }
+ .mc-sum strong { font-size:16px; }
+ .mc-act .btn, .mc-act form { flex:1 1 100%; justify-content:center; } .mc-act form .btn { width:100%; }
+}
+@media (max-width:1100px) { .months { grid-template-columns:minmax(0,1fr); } }
 </style>
 @endpush
 <div dir="rtl" id="months" class="months-block">
 <h2>حساب الشهور</h2>
-<p class="muted">بدل التاريخ ولا زيد مادة، ومن بعد كليكي على «إعادة الحساب». التعديل ديالك هو اللي كيبقى معتمد.</p>
 <div class="months">
 @foreach($cards as $p => $c)
 @php $rest = max(0, $c['due'] - $c['paid']); $open = $c['open']; @endphp
-<section class="card mc @if($c['edit']) is-edited @endif" id="m-{{ $p }}" data-card data-url="{{ route('students.months.store', [$student, $p]) }}" data-first="{{ $p }}-01" data-last="{{ \Carbon\Carbon::parse($p.'-01')->endOfMonth()->toDateString() }}">
+<section class="card mc" id="m-{{ $p }}" data-card data-url="{{ route('students.months.store', [$student, $p]) }}" data-first="{{ $p }}-01" data-last="{{ \Carbon\Carbon::parse($p.'-01')->endOfMonth()->toDateString() }}">
  <div class="mc-head">
-  <h2>{{ $c['label'] }}
-   @if(!$c['invoice'])<span class="badge badge-gray">بلا فاتورة</span>
-   @elseif($rest <= 0)<span class="badge badge-green">مخلصة</span>
-   @elseif($c['paid'] > 0)<span class="badge badge-amber">مخلصة شوية</span>
-   @else<span class="badge badge-red">ما مخلصاش</span>@endif
-   @if($c['edit'])<span class="badge badge-blue">معدل بيدك</span>@endif
-  </h2>
+  <div class="mc-title">
+   <h3>{{ $c['label'] }}</h3>
+   @if(!$c['invoice'])<span class="tag tag-off">بلا فاتورة</span>
+   @elseif($rest <= 0)<span class="tag tag-on">خلص كلشي</span>
+   @elseif($c['paid'] > 0)<span class="tag tag-part">خلص شوية</span>
+   @else<span class="tag tag-due">ما خلصش</span>@endif
+   @if($c['edit'])<span class="tag tag-hand">معدل بيدك</span>@endif
+  </div>
   <div class="mc-sum">
    <div>المستحق<strong><span class="ltr-num">{{ $money($c['due']) }}</span> درهم</strong></div>
-   <div>المؤدى<strong><span class="ltr-num">{{ $money($c['paid']) }}</span> درهم</strong></div>
-   <div @class(['left' => $rest > 0])>الباقي<strong><span class="ltr-num">{{ $money($rest) }}</span> درهم</strong></div>
+   <div>خلص<strong><span class="ltr-num">{{ $money($c['paid']) }}</span> درهم</strong></div>
+   <div @class(['left' => $rest > 0])>باقي عليه<strong><span class="ltr-num">{{ $money($rest) }}</span> درهم</strong></div>
   </div>
  </div>
  <div class="mc-body">
@@ -65,14 +89,15 @@
   @foreach($c['lines'] as $l)@include('students.partials.month-line')@endforeach
   </div>
   @if(!$c['lines'])<p class="mc-none" data-none>ما كاين حتى مادة فهاد الشهر.</p>@endif
-  @if(abs($c['total'] - $c['due']) > 0.004)
-  <p class="mc-note">@if($c['invoice'])الفاتورة فيها <span class="ltr-num">{{ $money($c['due']) }}</span> درهم، والمواد كيعطيو <span class="ltr-num">{{ $money($c['total']) }}</span> درهم.@else المواد كيعطيو <span class="ltr-num">{{ $money($c['total']) }}</span> درهم، والفاتورة باقي ما خرجاتش.@endif كليكي على «إعادة الحساب» باش تولي الفاتورة بهاد المبلغ.</p>
+  @if(abs($c['total'] - $c['due']) > 0.05)
+  <p class="mc-note">@if($c['invoice'])الفاتورة فيها <span class="ltr-num">{{ $money($c['due']) }}</span> درهم، والمواد كيعطيو <span class="ltr-num">{{ $money($c['total']) }}</span> درهم.@else المواد كيعطيو <span class="ltr-num">{{ $money($c['total']) }}</span> درهم، والفاتورة باقي ما خرجاتش.@endif @if($open)كليكي على «إعادة الحساب» باش تولي الفاتورة بهاد المبلغ.@endif</p>
   @endif
   <div class="mc-pre" data-preview role="status" aria-live="polite" hidden></div>
   @if($open)
   <div class="mc-act">
    <button class="btn btn-gold" type="button" data-save>إعادة الحساب</button>
    <button class="btn btn-outline" type="button" data-add>+ زيد مادة</button>
+   <button class="btn btn-ghost" type="button" data-cancel hidden>خليه كيفما هو</button>
    @if($c['edit'])
    <form method="POST" action="{{ route('students.months.reset', [$student, $p]) }}" onsubmit="return confirm('نرجعو هاد الشهر كيفما كان قبل التعديل؟')">@csrf
     <button class="btn btn-ghost" type="submit">رجعو كيفما كان: <span class="ltr-num">{{ $money($c["before"]) }}</span> درهم</button></form>
@@ -90,6 +115,8 @@
 (function(){
   const token = @json(csrf_token()), today = @json(today()->toDateString());
   const fmt = v => new Intl.NumberFormat('de-DE', {maximumFractionDigits: 2}).format(v);
+  const months = @json(\App\Services\MonthlyReport::MONTHS);
+  const inWords = v => { const [y, m, d] = v.split('-'); return v ? Number(d) + ' ' + months[m - 1] + ' ' + y : ''; };
   document.querySelectorAll('[data-card]').forEach(card => {
     const add = card.querySelector('[data-add]'), save = card.querySelector('[data-save]'); if (!save) return;
     const box = card.querySelector('[data-preview]'), list = card.querySelector('[data-lines]');
@@ -97,6 +124,14 @@
     const rows = () => [...list.querySelectorAll('[data-line]')];
     const first = JSON.stringify(read());
     let timer, turn = 0;
+    const say = row => row.querySelectorAll('[data-say]').forEach(e => {
+      const v = f(row, e.dataset.say).value, end = e.dataset.say === 'stop_on';
+      e.textContent = inWords(v) || e.dataset.empty || '';
+      e.classList.toggle('is-on', end && !v); e.classList.toggle('is-stop', end && !!v);
+    });
+    rows().forEach(say);
+    const cancel = card.querySelector('[data-cancel]');
+    cancel.addEventListener('click', () => { location.hash = card.id; location.reload(); });
     function read(){
       return rows().map(r => ({
         subject_id: r.dataset.subject || null, class_id: f(r, 'class_id')?.value || null,
@@ -124,7 +159,8 @@
         j.lines.forEach(l => {
           const row = rows().find(r => (r.dataset.subject || f(r, 'class_id')?.selectedOptions[0]?.dataset.subject) == l.subject_id); if (!row) return;
           row.querySelector('[data-amount]').textContent = fmt(l.amount);
-          row.querySelector('[data-periods]').textContent = l.periods + ' من 6 فترات';
+          row.querySelector('[data-periods]').textContent = l.periods === 6 ? 'الشهر كامل' : l.periods + ' من 6 فترات';
+          row.querySelector('[data-six]').dataset.six = l.periods;
         });
         const out = j.months.map(m => m.label + ': ' + (m.before === m.after ? 'كيبقى ' + fmt(m.after) + ' درهم، غير المواد اللي تبدلو' : 'من ' + fmt(m.before) + ' درهم لـ ' + fmt(m.after) + ' درهم'));
         if (j.ended.length) out.push('كتوقف من بعد هاد الشهر: ' + j.ended.join('، '));
@@ -140,9 +176,10 @@
         f(row, 'prix').value = o.dataset.prix || '';
         f(row, 'start_on').value = o.dataset.start && o.dataset.start > begin && o.dataset.start <= card.dataset.last ? o.dataset.start : begin;
       }
-      clearTimeout(timer); timer = setTimeout(preview, 350);
+      cancel.hidden = false; say(row); clearTimeout(timer); timer = setTimeout(preview, 350);
     });
     add.addEventListener('click', () => {
+      cancel.hidden = false;
       const row = document.getElementById('line-template').content.firstElementChild.cloneNode(true);
       const have = rows().map(r => r.dataset.subject);
       f(row, 'class_id').querySelectorAll('option[data-subject]').forEach(o => { if (have.includes(o.dataset.subject)) o.remove(); });
