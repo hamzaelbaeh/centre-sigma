@@ -112,11 +112,15 @@ Route::middleware('auth')->group(function () {
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::post('payments/{payment}/encaisser', [PaymentController::class, 'encaisser'])->name('payments.encaisser');
     Route::post('payments/student/{student}/encaisser', [PaymentController::class, 'encaisserTout'])->name('payments.encaisser_tout');
+    Route::get('payments/student/{student}', [PaymentController::class, 'student'])->name('payments.student');
+    Route::post('payments/lines/{transaction}/fix', [PaymentController::class, 'fixLine'])->middleware('admin')->name('payments.lines.fix');
     Route::post('payments/generate', [PaymentController::class, 'generateMensualites'])->name('payments.generate');
     Route::get('payments/stats', [PaymentController::class, 'stats'])->middleware('totals')->name('payments.stats');
     Route::post('alerts/{alert}/read', [PaymentController::class, 'readAlert'])->middleware('totals')->name('alerts.read');
     // Each user's own cash register (what they recorded); admins can look at anyone's.
     Route::get('caisse', [\App\Http\Controllers\CashController::class, 'index'])->name('cash.index');
+    Route::post('caisse/moves', [\App\Http\Controllers\CashController::class, 'store'])->middleware('admin')->name('cash.moves.store');
+    Route::delete('caisse/moves/{move}', [\App\Http\Controllers\CashController::class, 'destroy'])->middleware('admin')->name('cash.moves.destroy');
     Route::get('payments/impayes', [PaymentController::class, 'impayes'])->name('payments.impayes');
 
     Route::get('fees', [FeeController::class, 'index'])->name('fees.index');

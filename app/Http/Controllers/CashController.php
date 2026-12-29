@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\CashMove;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -55,7 +56,28 @@ class CashController extends Controller
         $users = $canPick ? User::orderBy('name')->get(['id', 'name', 'username']) : collect();
         $viewed = $userId === $me->id ? $me : User::find($userId);
 
-        return view('cash.index', compact('rows', 'today', 'periodTotal', 'month', 'from', 'to', 'users', 'userId', 'viewed', 'canPick', 'ready', 'byStudent', 'perUser'));
+        return view('cash.index', compact('rows', 'today', 'periodTotal', 'month', 'from', 'to', 'users', 'userId', 'viewed', 'canPick', 'ready', 'byStudent', 'perUser') + [
+            'balance' => CashMove::balance($userId), 'isAdmin' => $me->isAdmin(),
+            'moves' => CashMove::ensureTable() ? CashMove::where('user_id', $userId)->orderByDesc('date')->orderByDesc('id')->limit(20)->get() : collect(),
+        ]);
+    }
+
+    /** The owner counted the drawer, or took money out of it. */
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'user_id' => 'required|integer|exists:users,id', 'kind' => 'required|in:count,out',
+            'montant' => 'required|numeric|min:0|max:1000000', 'date' => 'required|date_format:Y-m-d|before_or_equal:today', 'note' => 'nullable|string|max:150',
+        ], ['date.before_or_equal' => 'التاريخ ما يمكنش يكون من بعد اليوم.']);
+        CashMove::ensureTable();
+        CashMove::create($data + ['created_by' => $request->user()->id]);
+        return redirect()->route('cash.index', ['user' => $data['user_id']])->with('success', $data['kind'] === 'count' ? 'تسجل الحساب ديال الصندوق.' : 'تسجل شنو خرج من الصندوق.');
+    }
+
+    public function destroy(CashMove $move)
+    {
+        $move->delete();
+        return redirect()->route('cash.index', ['user' => $move->user_id])->with('success', 'تحيد السطر من الصندوق.');
     }
 
     private function date($v): ?string

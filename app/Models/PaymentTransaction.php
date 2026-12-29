@@ -15,6 +15,22 @@ class PaymentTransaction extends Model
     public function payment(): BelongsTo { return $this->belongsTo(Payment::class); }
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
 
+    /** Users who can hold the centre's money, offered to an admin who records for someone else. */
+    public static function receivers(): \Illuminate\Support\Collection
+    {
+        if (!auth()->user()?->isAdmin()) return collect();
+        return User::where('is_active', true)->where('role', '!=', User::TEACHER_ROLE)->orderBy('name')->get(['id', 'name', 'username']);
+    }
+
+    /** «شكون قبض» of a form: only an admin can name someone else (null = the logged-in user). */
+    public static function receiverFrom(\Illuminate\Http\Request $request): ?int
+    {
+        if (!$request->user()?->isAdmin()) return null;
+        $id = $request->validate(['recu_par' => ['nullable', 'integer', \Illuminate\Validation\Rule::in(self::receivers()->pluck('id')->all())]],
+            ['recu_par.*' => 'اختار شكون قبض الفلوس.'])['recu_par'] ?? null;
+        return $id ? (int) $id : null;
+    }
+
     private static ?bool $hasUser = null;
 
     /** The host runs no migrations on deploy: add the "who recorded it" column on first use when it is missing. */

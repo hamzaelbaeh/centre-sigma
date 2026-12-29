@@ -18,6 +18,7 @@
   <div class="card"><div class="stat-num" style="font-size:20px">{!! money_ltr($periodTotal) !!}</div><div class="stat-label">قبض فهاد المدة</div></div>
   <div class="card"><div class="stat-num" style="font-size:20px">{{ $byStudent->count() }}</div><div class="stat-label">عدد التلاميذ اللي خلصو عندو</div></div>
 </div>
+@include('cash.partials.drawer')
 @unless($ready)<div class="alert alert-error">ما قدرناش نجهزو الخانة ديال «شكون قبض» فقاعدة البيانات.</div>@endunless
 
 @if($canPick && $perUser->isNotEmpty())

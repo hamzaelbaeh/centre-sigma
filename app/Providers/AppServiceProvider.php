@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
 
         // «حركات المستخدمين»: who created / changed / deleted what, and who logged in or out
         foreach ([
-            \App\Models\Student::class, \App\Models\ParentGuardian::class, \App\Models\Payment::class, \App\Models\PaymentTransaction::class,
+            \App\Models\Student::class, \App\Models\ParentGuardian::class, \App\Models\Payment::class, \App\Models\PaymentTransaction::class, \App\Models\CashMove::class,
             \App\Models\Teacher::class, \App\Models\SchoolClass::class, \App\Models\Subject::class, \App\Models\ClassSession::class,
             \App\Models\TimetableSlot::class, \App\Models\Expense::class, \App\Models\Fee::class, \App\Models\TeacherPayroll::class,
             \App\Models\Staff::class, \App\Models\StaffPayroll::class, \App\Models\User::class, \App\Models\Departure::class,

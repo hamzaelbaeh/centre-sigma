@@ -4,7 +4,7 @@
 @php
     $actions = ['created' => 'زاد', 'updated' => 'بدّل', 'deleted' => 'مسح', 'login' => 'دخل', 'logout' => 'خرج', 'login_failed' => 'محاولة دخول فاشلة'];
     $badges = ['created' => 'badge-green', 'updated' => 'badge-blue', 'deleted' => 'badge-red', 'login' => 'badge-gray', 'logout' => 'badge-gray', 'login_failed' => 'badge-red'];
-    $typeNames = ['Student' => 'تلميذ', 'ParentGuardian' => 'ولي أمر', 'Payment' => 'فاتورة', 'PaymentTransaction' => 'خلاص', 'Teacher' => 'أستاذ',
+    $typeNames = ['Student' => 'تلميذ', 'ParentGuardian' => 'ولي أمر', 'Payment' => 'فاتورة', 'PaymentTransaction' => 'خلاص', 'CashMove' => 'صندوق', 'Teacher' => 'أستاذ',
         'SchoolClass' => 'قسم', 'Subject' => 'مادة', 'ClassSession' => 'حصة', 'TimetableSlot' => 'استعمال الزمن', 'Expense' => 'مصروف', 'Fee' => 'ثمن',
         'TeacherPayroll' => 'أجرة أستاذ', 'Staff' => 'موظف', 'StaffPayroll' => 'أجرة موظف', 'User' => 'مستخدم', 'Departure' => 'خروج تلميذ',
         'StudentPriceOverride' => 'ثمن خاص بتلميذ', 'SubjectSwitch' => 'تبديل مادة', 'StudentMonthEdit' => 'تعديل شهر ديال تلميذ', 'SessionAdjustment' => 'تصحيح عدد الحصص', 'Setting' => 'الإعدادات'];
