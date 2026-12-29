@@ -1,8 +1,10 @@
-@extends('layouts.app')
-@section('title', 'حساب الشهور')
+{{-- Month cards inside the student's card (App\Services\StudentMonths). Needs $cards, $classes, $rulePrice. --}}
 @php $money = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ','); @endphp
 @push('styles')
 <style>
+.months-block { margin-top:22px; scroll-margin-top:76px; }
+.months-block > h2 { margin:0; font-size:20px; }
+.months-block > p { margin:4px 0 14px; font-size:13.5px; }
 .months { display:grid; gap:18px; max-width:1080px; }
 .mc { padding:0; overflow:hidden; scroll-margin-top:76px; }
 .mc.is-edited { border-color:var(--gold); }
@@ -37,13 +39,9 @@
 }
 </style>
 @endpush
-@section('content')
-<div dir="rtl">
-<div class="page-head">
- <div><h1>حساب الشهور: {{ $student->full_name }}</h1><div class="sub">بدل التاريخ ولا زيد مادة، ومن بعد كليكي على «إعادة الحساب». التعديل ديالك هو اللي كيبقى معتمد.</div></div>
- <div class="actions"><a class="btn btn-ghost" href="{{ route('students.show', $student) }}">{{ __('Fiche') }}</a><a class="btn btn-ghost" href="{{ route('students.edit', $student) }}">{{ __('Modifier') }}</a><a class="btn btn-ghost" href="{{ route('students.index') }}">{{ __('Retour') }}</a></div>
-</div>
-@if($credit > 0)<div class="alert alert-success">عندو رصيد زايد: <span class="ltr-num">{{ $money($credit) }}</span> درهم. كيتنقص من الفواتير الجاية.</div>@endif
+<div dir="rtl" id="months" class="months-block">
+<h2>حساب الشهور</h2>
+<p class="muted">بدل التاريخ ولا زيد مادة، ومن بعد كليكي على «إعادة الحساب». التعديل ديالك هو اللي كيبقى معتمد.</p>
 <div class="months">
 @foreach($cards as $p => $c)
 @php $rest = max(0, $c['due'] - $c['paid']); $open = $c['open']; @endphp
@@ -87,7 +85,6 @@
 </div>
 <template id="line-template">@include('students.partials.month-line', ['l' => null, 'open' => true])</template>
 </div>
-@endsection
 @push('scripts')
 <script>
 (function(){

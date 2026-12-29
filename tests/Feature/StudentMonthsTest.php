@@ -67,7 +67,7 @@ class StudentMonthsTest extends TestCase
         $s = $this->student();
         $before = Payment::orderBy('id')->get()->toArray();
         $this->assertEquals(PeriodBilling::automatic($s, '2026-12'), PeriodBilling::forStudent($s, '2026-12'));
-        $this->get(route('students.months', $s))->assertOk()->assertSee('دجنبر 2026')->assertSee('أكتوبر 2026')->assertDontSee('معدل بيدك');
+        $this->get(route('students.show', $s))->assertOk()->assertSee('دجنبر 2026')->assertSee('أكتوبر 2026')->assertDontSee('معدل بيدك');
         $this->save($s, '2026-12', [$this->mathLine()])->assertOk()->assertJson(['changed' => false]);
         $this->assertSame(0, StudentMonthEdit::count());
         $this->assertEquals($before, Payment::orderBy('id')->get()->toArray());
@@ -91,7 +91,7 @@ class StudentMonthsTest extends TestCase
         // the next month is automatic again
         PeriodBilling::generateMonth('2027-01');
         $this->assertSame(200.0, $this->due($s, '2027-01'));
-        $this->get(route('students.months', $s))->assertSee('معدل بيدك');
+        $this->get(route('students.show', $s))->assertSee('معدل بيدك');
     }
 
     public function test_correction_made_before_the_invoice_is_used_when_it_is_generated(): void

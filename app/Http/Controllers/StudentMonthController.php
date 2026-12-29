@@ -5,24 +5,29 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Services\MonthlyReport;
 use App\Services\PricingRules;
-use App\Services\SessionBilling;
 use App\Services\StudentMonths;
 use Illuminate\Http\Request;
 
 /** «حساب الشهور»: one card per month of a student, corrected by hand when needed (App\Services\StudentMonths). */
 class StudentMonthController extends Controller
 {
+    /** Old address of the page: the cards are now inside the student's card. */
     public function index(Student $student)
     {
-        $student->load(['subjects', 'parents', 'schoolClasses']);
+        return redirect(route('students.show', $student).'#months');
+    }
+
+    /** What the month cards need (students.partials.months). */
+    public static function viewData(Student $student): array
+    {
+        $student->loadMissing(['subjects', 'parents', 'schoolClasses']);
         $cards = array_reverse(StudentMonths::cards($student), true);
         // classes that can be added, the student's level first
         $classes = SchoolClass::with(['subjects', 'classLevels'])->orderBy('nom')->get()->filter(fn ($c) => $c->subjects->isNotEmpty())
             ->sortBy(fn ($c) => in_array($student->niveau_scolaire, $c->levelList(), true) ? 0 : 1)->values();
         $sibling = PricingRules::siblingsOf($student->parents->pluck('id')->all(), $student->id)->isNotEmpty();
         $rulePrice = PricingRules::price($student->niveau_scolaire, $student->subjects->count() + 1, $sibling);
-        $credit = SessionBilling::availableCredit($student);
-        return view('students.months', compact('student', 'cards', 'classes', 'rulePrice', 'credit'));
+        return compact('cards', 'classes', 'rulePrice');
     }
 
     private function lines(Request $request): array
@@ -56,6 +61,6 @@ class StudentMonthController extends Controller
     public function reset(Request $request, Student $student, string $periode)
     {
         StudentMonths::reset($student, $periode, $request->user()?->id);
-        return redirect(route('students.months', $student).'#m-'.$periode)->with('success', 'رجع '.MonthlyReport::monthLabel($periode).' كيفما كان قبل التعديل.');
+        return redirect(route('students.show', $student).'#m-'.$periode)->with('success', 'رجع '.MonthlyReport::monthLabel($periode).' كيفما كان قبل التعديل.');
     }
 }

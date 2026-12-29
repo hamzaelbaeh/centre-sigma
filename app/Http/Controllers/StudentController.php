@@ -154,7 +154,7 @@ class StudentController extends Controller
         $adjustments = \App\Models\SessionAdjustment::with(['subject', 'user'])->where('student_id', $student->id)->orderByDesc('id')->limit(30)->get();
         $waDue = \App\Services\WhatsApp::openInvoices($student)->sum(fn ($p) => $p->restant);
         $waSent = \App\Services\WhatsApp::lastUnpaid([$student->id])[$student->id] ?? null;
-        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode', 'availableCredit', 'waDue', 'waSent'));
+        return view('students.show', compact('student', 'unpaidPayments', 'sessionRows', 'adjustments', 'periode', 'availableCredit', 'waDue', 'waSent') + StudentMonthController::viewData($student));
     }
 
     /** Manual correction of the sessions held this month for one subject (up to today). */

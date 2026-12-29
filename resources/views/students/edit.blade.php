@@ -5,7 +5,7 @@
  <div><h1>{{ __('Modifier —') }} {{ $student->full_name }}</h1></div>
  <div class="actions">
   <a class="btn btn-gold" href="#paiement" id="pay-jump">دفع / Paiement</a>
-  <a class="btn btn-outline" href="{{ route('students.months', $student) }}">حساب الشهور</a>
+  <a class="btn btn-outline" href="{{ route('students.show', $student) }}#months">حساب الشهور</a>
   <a class="btn btn-ghost" href="{{ route('students.index') }}">{{ __('Retour') }}</a>
  </div>
 </div>
