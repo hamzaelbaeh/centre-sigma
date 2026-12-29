@@ -1,17 +1,18 @@
 @extends('layouts.app')
 @section('title',__('Paiements élèves'))
 @section('content')
+@php $month1 = $periode ?? now()->format('Y-m'); @endphp
 <div class="page-head"><div><h1>{{ __('Paiements élèves') }}</h1></div>
 <div class="actions">
 <a class="btn btn-outline" href="{{ route('payments.impayes') }}">{{ __('État des impayés') }}</a>
-@if($seesTotals)<a class="btn btn-ghost" href="{{ route('payments.export', request()->query()) }}">{{ __('Excel') }}</a>@endif
+@if($seesTotals)<a class="btn btn-ghost" href="{{ route('payments.export', ['periode' => $periode ?? '', 'q' => request('q')]) }}">{{ __('Excel') }}</a>@endif
 <form method="POST" action="{{ route('payments.generate') }}">@csrf
-<input type="hidden" name="periode" value="{{ $periode }}">
-<button class="btn btn-gold" type="submit" onclick="return confirm({{ \Illuminate\Support\Js::from(__('Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)', ['m' => $periode])) }})">{{ __('Générer les mensualités') }}</button>
+<input type="hidden" name="periode" value="{{ $month1 }}">
+<button class="btn btn-gold" type="submit" onclick="return confirm({{ \Illuminate\Support\Js::from(__('Générer les factures du mois :m ? (seulement pour les élèves dont le groupe a commencé)', ['m' => $month1])) }})">{{ __('Générer les mensualités') }}</button>
 </form>
 @if($seesTotals)
-<a class="btn btn-ghost" href="{{ route('reports.monthly', ['periode' => $periode]) }}" target="_blank" rel="noopener">{{ __('Rapport mensuel (PDF) — imprimer') }}</a>
-<a class="btn btn-ghost" href="{{ route('reports.monthly.download', ['periode' => $periode]) }}">{{ __('Télécharger le rapport') }}</a>
+<a class="btn btn-ghost" href="{{ route('reports.monthly', ['periode' => $month1]) }}" target="_blank" rel="noopener">{{ __('Rapport mensuel (PDF) — imprimer') }}</a>
+<a class="btn btn-ghost" href="{{ route('reports.monthly.download', ['periode' => $month1]) }}">{{ __('Télécharger le rapport') }}</a>
 @endif
 </div></div>
 @if($lateAlert)
@@ -31,33 +32,11 @@
 @else
 <div style="margin-bottom:12px"><a class="btn btn-outline" href="{{ route('cash.index') }}">صندوقي: شنو قبضت</a></div>
 @endif
-<form class="filters card" method="GET">
-<input type="month" name="periode" value="{{ $periode }}">
-<input name="q" value="{{ request('q') }}" placeholder="{{ __('Rechercher...') }}">
-<button class="btn btn-gold">{{ __('Filtrer') }}</button>
+<form class="filters card" method="GET" dir="rtl">
+<input name="q" value="{{ request('q') }}" placeholder="سمية التلميذ(ة)" aria-label="سمية التلميذ(ة)">
+<label>الشهر <input type="month" name="periode" value="{{ $periode }}"></label>
+<button class="btn btn-gold">قلب</button>
+@if($periode || request('q'))<a class="btn btn-ghost" href="{{ route('payments.index') }}">كل التلاميذ وكل الشهور</a>@endif
 </form>
-<div class="card table-wrap"><table class="data">
-<thead><tr><th>{{ __('ÉLÈVE') }}</th><th>{{ __('CLASSE') }}</th><th>{{ __('TYPE') }}</th><th>{{ __('MONTANT') }}</th><th>{{ __('PAYÉ') }}</th><th>{{ __('RESTANT') }}</th><th>{{ __('STATUT') }}</th><th>{{ __('ACTIONS') }}</th></tr></thead>
-<tbody>
-@forelse($payments as $p)
-<tr>
-<td>{{ $p->student?->full_name }}</td><td>{{ $p->student?->schoolClass?->nom }}</td><td>{{ $p->type }}</td>
-<td><span class="ltr-num">{{ number_format($p->montant,2,',',' ') }}</span></td><td><span class="ltr-num">{{ number_format($p->paye,2,',',' ') }}</span></td>
-<td><span class="ltr-num">{{ number_format($p->restant,2,',',' ') }}</span></td>
-<td><span class="badge {{ $p->statut==='Soldé'?'badge-green':($p->statut==='Partiel'?'badge-amber':'badge-red') }}">{{ __($p->statut) }}</span></td>
-<td>
-@if($p->restant>0)
-<details><summary class="btn btn-sm btn-gold">{{ __("Encaisser") }}</summary>
-<form method="POST" action="{{ route('payments.encaisser',$p) }}" style="padding:8px;min-width:220px">@csrf
-<div class="form-group"><label>{{ __('Date') }} <span class="req">*</span></label><input class="form-input" style="width:100%" type="date" name="date" value="{{ date('Y-m-d') }}" required></div>
-<div class="form-group"><label>{{ __('Montant (DH)') }} <span class="req">*</span></label><input class="form-input" style="width:100%" type="number" step="0.01" name="montant" value="{{ $p->restant }}" required><div class="muted">{{ __("Paiement partiel autorisé.") }}</div></div>
-<div class="form-group"><label>{{ __('Mode de paiement') }}</label><select class="form-select" style="width:100%" name="mode">@foreach(['Espèces','Virement','Chèque','Carte'] as $m)<option value="{{ $m }}">{{ __($m) }}</option>@endforeach</select></div>
-<div class="form-group"><label>{{ __('Référence') }}</label><input class="form-input" style="width:100%" name="reference"></div>
-<button class="btn btn-gold" type="submit">{{ __('Valider') }}</button>
-</form></details>
-@endif
-</td>
-</tr>
-@empty<tr><td colspan="8" class="empty">{{ __('Aucune facture') }}</td></tr>@endforelse
-</tbody></table></div>{{ $payments->links() }}
+@include('payments.partials.students')
 @endsection

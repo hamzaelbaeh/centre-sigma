@@ -6,20 +6,22 @@ use App\Models\PaymentTransaction;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
+    /** One block per student with all the months, those who owe the most first; the month is only a filter. */
     public function index(Request $request)
     {
-        $periode = $request->get('periode', now()->format('Y-m'));
-        $q = Payment::with(['student.schoolClass'])->notCancelled();
-        if ($periode) $q->where('periode', $periode);
-        if ($s = $request->get('q')) {
-            $q->whereHas('student', function($w) use ($s) {
-                $w->where('nom','like',"%$s%")->orWhere('prenom','like',"%$s%");
-            });
-        }
-        $payments = $q->orderByDesc('id')->paginate(30)->withQueryString();
+        $periode = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->get('periode')) ? $request->get('periode') : null;
+        // An advance is money, not a month: it shows through the months it paid. Anything still owed always shows.
+        $shown = fn ($q) => $q->notCancelled()->where(fn ($w) => $w->where('type', 'Mensualité')->orWhereRaw('paye < montant'));
+        $students = Student::with(['schoolClass', 'schoolClasses', 'payments' => fn ($q) => $shown($q)->orderBy('periode')->orderBy('id')])
+            ->whereHas('payments', fn ($q) => $shown($q)->when($periode, fn ($w) => $w->where('periode', $periode)))
+            ->when($request->get('q'), fn ($q, $s) => $q->named((string) $s))
+            ->addSelect(['reste' => Payment::selectRaw('COALESCE(SUM(montant - paye), 0)')->whereColumn('student_id', 'students.id')->activeDue()])
+            ->orderByDesc('reste')->orderBy('nom')->orderBy('id')
+            ->paginate(30)->withQueryString();
 
         $seesTotals = (bool) $request->user()?->seesTotals();
         // Monthly routine: pay from the 1st to the 7th. From the 8th, point to the list of late payers.
@@ -34,7 +36,7 @@ class PaymentController extends Controller
         $total = PaymentTransaction::sum('montant');
         $remaining = Payment::notCancelled()->selectRaw('SUM(montant - paye) as r')->value('r') ?? 0;
 
-        return view('payments.index', compact('payments','periode','today','month','total','remaining','seesTotals','lateAlert'));
+        return view('payments.index', compact('students','periode','today','month','total','remaining','seesTotals','lateAlert'));
     }
 
     public function encaisser(Request $request, Payment $payment)
@@ -49,26 +51,78 @@ class PaymentController extends Controller
             'reference' => 'nullable|string',
         ]);
         // Row lock: a double click / two cashiers cannot both record against the same remaining amount.
-        $recorded = \Illuminate\Support\Facades\DB::transaction(function () use ($payment, $data) {
+        $error = DB::transaction(function () use ($payment, $data) {
             $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
-            $montant = round(min((float) $data['montant'], $fresh->restant), 2);
-            if ($fresh->statut === 'Annulé' || $montant <= 0) return false;
-            PaymentTransaction::create([
-                'payment_id' => $fresh->id,
-                'date' => $data['date'],
-                'montant' => $montant,
-                'mode' => $data['mode'] ?? 'Espèces',
-                'reference' => $data['reference'] ?? null,
-            ]);
-            $fresh->paye = (float) $fresh->paye + $montant;
-            $fresh->refreshStatut();
-            return true;
+            if ($fresh->statut === 'Annulé' || $fresh->restant <= 0) return __('Cette facture est déjà soldée.');
+            // The extra money used to be dropped without a word, and the next month stayed unpaid.
+            if ((float) $data['montant'] > $fresh->restant + 0.004) {
+                return 'باقي فهاد الشهر غير '.self::dh($fresh->restant).' درهم، وكتبتي '.self::dh($data['montant']).' درهم. ما تسجل والو. باش تخلص كثر من شهر، استعمل «خلص كلشي» فصفحة خلاص التلاميذ.';
+            }
+            self::record($fresh, (float) $data['montant'], $data);
+            return null;
         });
-        if (! $recorded) {
-            return back()->withErrors(['montant' => __('Cette facture est déjà soldée.')]);
-        }
+        if ($error) return $this->backToStudent($request, $payment->student_id)->withErrors(['montant' => $error]);
         if ($payment->student) \App\Services\SessionBilling::checkAfterPayment($payment->student);
-        return back()->with('success', __('Paiement encaissé.'));
+        return $this->backToStudent($request, $payment->student_id)->with('success', __('Paiement encaissé.'));
+    }
+
+    /** One amount for all the open months of a student: the oldest month is paid first. */
+    public function encaisserTout(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'date' => 'required|date',
+            'montant' => 'required|numeric|min:0.01',
+            'reste' => 'required|numeric',
+            'mode' => 'nullable|string',
+            'reference' => 'nullable|string',
+        ]);
+        $error = DB::transaction(function () use ($student, $data) {
+            $open = Payment::where('student_id', $student->id)->activeDue()->orderBy('periode')->orderBy('id')->lockForUpdate()->get();
+            $rest = round($open->sum(fn ($p) => $p->restant), 2);
+            if ($rest <= 0) return 'هاد التلميذ(ة) ما باقي عليه والو.';
+            // What the page showed is no longer true: a double click, or someone else recorded a payment meanwhile.
+            if (abs($rest - (float) $data['reste']) > 0.004) return 'الباقي تبدل: دابا هو '.self::dh($rest).' درهم. ما تسجل والو، شوف المبلغ وعاود.';
+            if ((float) $data['montant'] > $rest + 0.004) return 'الباقي كامل هو '.self::dh($rest).' درهم، وكتبتي '.self::dh($data['montant']).' درهم. ما تسجل والو.';
+            $left = round((float) $data['montant'], 2);
+            foreach ($open as $p) {
+                $part = round(min($left, $p->restant), 2);
+                if ($part <= 0) break;
+                self::record($p, $part, $data);
+                $left = round($left - $part, 2);
+            }
+            return null;
+        });
+        if ($error) return $this->backToStudent($request, $student->id)->withErrors(['montant' => $error]);
+        \App\Services\SessionBilling::checkAfterPayment($student);
+        $rest = Payment::where('student_id', $student->id)->activeDue()->get()->sum(fn ($p) => $p->restant);
+        return $this->backToStudent($request, $student->id)
+            ->with('success', 'تسجل الخلاص ديال '.$student->full_name.': '.self::dh($data['montant']).' درهم. الباقي: '.self::dh($rest).' درهم.');
+    }
+
+    /** Inside a transaction, on a locked invoice. */
+    private static function record(Payment $p, float $amount, array $data): void
+    {
+        $amount = round(min($amount, $p->restant), 2);
+        PaymentTransaction::create([
+            'payment_id' => $p->id,
+            'date' => $data['date'],
+            'montant' => $amount,
+            'mode' => $data['mode'] ?? 'Espèces',
+            'reference' => $data['reference'] ?? null,
+        ]);
+        $p->paye = round((float) $p->paye + $amount, 2);
+        $p->refreshStatut();
+    }
+
+    private static function dh($v): string
+    {
+        return rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',');
+    }
+
+    /** The payments page is long: come back to the same student. */
+    private function backToStudent(Request $request, ?int $studentId)
+    {
+        return $request->boolean('liste') ? redirect()->to(url()->previous().'#s-'.$studentId) : back();
     }
 
     public function generateMensualites(Request $request)

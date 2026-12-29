@@ -243,7 +243,7 @@ class DashboardController extends Controller
                 'created' => $first->created_at, 'months' => $open->count(),
                 'rest' => $open->sum(fn ($pm) => max(0, (float) $pm->montant - (float) $pm->paye)),
                 'phone' => $phone, 'wa' => self::waLink($phone),
-                'payUrl' => route('payments.index', ['periode' => $first->periode, 'q' => $s->nom]),
+                'payUrl' => route('payments.index', ['q' => $s->full_name]),
                 'days' => $first->created_at ? (int) $first->created_at->copy()->startOfDay()->diffInDays($today) : 0,
             ];
         }
