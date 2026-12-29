@@ -3,7 +3,7 @@
 @section('content')
 <div class="page-head">
  <div><h1>{{ __('Fiche —') }} {{ $student->full_name }}</h1><div class="sub">{{ $student->matricule }} · {{ __($student->statut) }}</div></div>
- <div class="actions"><a class="btn btn-ghost" href="{{ route('students.receipt',$student) }}" target="_blank" rel="noopener">{{ __('Imprimer le reçu (PDF)') }}</a><a class="btn btn-ghost" href="{{ route('students.receipt.download',$student) }}">{{ __('Télécharger le reçu') }}</a><a class="btn btn-ghost" href="{{ route('students.edit',$student) }}">{{ __('Modifier') }}</a><a class="btn btn-ghost" href="{{ route('students.index') }}">{{ __('Retour') }}</a></div>
+ <div class="actions"><a class="btn btn-gold" href="#months">حساب الشهور</a><a class="btn btn-ghost" href="{{ route('students.receipt',$student) }}" target="_blank" rel="noopener">{{ __('Imprimer le reçu (PDF)') }}</a><a class="btn btn-ghost" href="{{ route('students.receipt.download',$student) }}">{{ __('Télécharger le reçu') }}</a><a class="btn btn-ghost" href="{{ route('students.edit',$student) }}">{{ __('Modifier') }}</a><a class="btn btn-ghost" href="{{ route('students.index') }}">{{ __('Retour') }}</a></div>
 </div>
 @if(session('receipt_new'))
 <div class="card" style="margin-bottom:14px;border:2px solid #16a34a">
@@ -68,6 +68,8 @@
  @endif
 </div>
 </div>
+
+@include('students.partials.months')
 
 @include('parents.partials.children-modal')
 @endsection

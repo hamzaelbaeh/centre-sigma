@@ -70,6 +70,10 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/rebill', [StudentController::class, 'rebillMonth'])->name('students.rebill');
     Route::post('students/{student}/discounts', [StudentController::class, 'storeDiscount'])->name('students.discounts.store');
     Route::get('students/{student}/subject-switch/preview', [StudentController::class, 'previewSubjectSwitch'])->name('students.switch.preview');
+    Route::get('students/{student}/months', [\App\Http\Controllers\StudentMonthController::class, 'index'])->name('students.months');
+    Route::post('students/{student}/months/{periode}/preview', [\App\Http\Controllers\StudentMonthController::class, 'preview'])->name('students.months.preview');
+    Route::post('students/{student}/months/{periode}', [\App\Http\Controllers\StudentMonthController::class, 'store'])->name('students.months.store');
+    Route::post('students/{student}/months/{periode}/reset', [\App\Http\Controllers\StudentMonthController::class, 'reset'])->name('students.months.reset');
     Route::post('students/{student}/subject-switch', [StudentController::class, 'storeSubjectSwitch'])->name('students.switch.store');
     Route::delete('students/{student}/subject-switch/{switch}', [StudentController::class, 'destroySubjectSwitch'])->name('students.switch.destroy');
     Route::delete('students/{student}/discounts/{override}', [StudentController::class, 'destroyDiscount'])->name('students.discounts.destroy');

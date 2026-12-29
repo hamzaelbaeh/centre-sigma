@@ -31,6 +31,7 @@
  <td><span class="badge {{ $st->statut==='Actif'?'badge-green':'badge-gray' }}">{{ __($st->statut) }}</span></td>
  <td>
   <a class="btn btn-sm btn-ghost" href="{{ route('students.show',$st) }}">{{ __('Fiche') }}</a>
+  <a class="btn btn-sm btn-outline" href="{{ route('students.show', $st) }}#months">حساب الشهور</a>
   <a class="btn btn-sm btn-ghost" href="{{ route('students.edit',$st) }}">{{ __('Modifier') }}</a>
   @if(auth()->user()?->isAdmin())  <form style="display:inline" method="POST" action="{{ route('students.destroy',$st) }}" onsubmit="return confirm(@json(__('Supprimer ?')))">@csrf @method('DELETE')<button class="btn btn-sm btn-danger" type="submit">{{ __('Supprimer') }}</button></form>@endif
  </td>

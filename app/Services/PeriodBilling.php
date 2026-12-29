@@ -155,7 +155,14 @@ class PeriodBilling
         return $ids;
     }
 
+    /** What the student owes for month $periode: the month corrected by hand when there is one (StudentMonths), else automatic. */
     public static function forStudent(Student $student, string $periode): array
+    {
+        return StudentMonths::resolve($student, $periode, self::automatic($student, $periode));
+    }
+
+    /** From the student's current subjects, classes and changes of subject, without any correction by hand. */
+    public static function automatic(Student $student, string $periode): array
     {
         return self::forStudentWith($student, $periode, SessionBilling::studentSubjects($student), self::studentClassIds($student), SubjectSwitches::of($student));
     }

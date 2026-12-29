@@ -16,7 +16,7 @@ class StudentFicheReadOnlyTest extends TestCase
         $s = Student::create(['nom' => 'R', 'prenom' => 'O', 'statut' => 'Actif', 'date_inscription' => '2026-11-01']);
         $show = $this->actingAs($u)->get(route('students.show', $s))->assertOk()->getContent();
         $main = substr($show, strpos($show, '<h1>'));
-        $this->assertStringNotContainsString('method="POST"', $main);   // no editing on the Fiche (the logout form is in the header)
+        $this->assertStringNotContainsString('method="POST"', $main);   // the Fiche only has the month cards to edit (the logout form is in the header)
         $edit = $this->get(route('students.edit', $s))->assertOk();
         foreach (['students.statut', 'students.rebill', 'students.discounts.store', 'students.advance'] as $r) {
             $edit->assertSee(route($r, $s), false);
