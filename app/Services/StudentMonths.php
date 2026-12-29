@@ -303,7 +303,16 @@ class StudentMonths
         $card = self::card($cards, $periode);
         $after = self::linesFrom($card['lines'], $input, $periode);
         $plan = self::plan($student, $cards, $periode, $after);
+        // same steps as the invoices will take: what a changed month had received goes back to the credit, which pays it again
+        $credit = $before = SessionBilling::availableCredit($student);
+        foreach ($plan['months'] as $p => $lines) {
+            $due = self::total($lines);
+            if (abs($due - $cards[$p]['due']) < 0.005) continue;
+            $credit += $cards[$p]['paid'];
+            $credit -= min($credit, $due);
+        }
         return [
+            'credit' => ['before' => $before, 'after' => round($credit, 2)],
             'changed' => self::changes($card, $after),
             'lines' => collect($after)->map(fn ($l) => ['subject_id' => $l['subject_id'], 'periods' => $l['periods'], 'amount' => $l['skip'] ? 0 : $l['amount']])->all(),
             'months' => collect($plan['months'])->map(fn ($lines, $p) => [

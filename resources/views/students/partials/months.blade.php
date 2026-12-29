@@ -118,6 +118,7 @@
         if (same) return show([]);
         const out = j.months.map(m => m.label + ': ' + (m.before === m.after ? 'كيبقى ' + fmt(m.after) + ' درهم، غير المواد اللي تبدلو' : 'من ' + fmt(m.before) + ' درهم لـ ' + fmt(m.after) + ' درهم'));
         if (j.ended.length) out.push('كتوقف من بعد هاد الشهر: ' + j.ended.join('، '));
+        if (j.credit.before !== j.credit.after) out.push('الرصيد الزايد: من ' + fmt(j.credit.before) + ' درهم لـ ' + fmt(j.credit.after) + ' درهم');
         if (j.begun.length) out.push('كتزاد للتلميذ وكتكمل فالشهور الجاية: ' + j.begun.join('، '));
         show(out);
       } catch (e) { if (mine === turn) show([e.message], true); }

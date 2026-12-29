@@ -17,10 +17,14 @@ class PaymentController extends Controller
         // An advance is money, not a month: it shows through the months it paid. Anything still owed always shows.
         $shown = fn ($q) => $q->notCancelled()->where(fn ($w) => $w->where('type', 'Mensualité')->orWhereRaw('paye < montant'));
         $students = Student::with(['schoolClass', 'schoolClasses', 'payments' => fn ($q) => $shown($q)->orderBy('periode')->orderBy('id')])
-            ->whereHas('payments', fn ($q) => $shown($q)->when($periode, fn ($w) => $w->where('periode', $periode)))
+            // a name finds every student; without one: those with an invoice, or with credit waiting for the next one
+            ->when($periode || !$request->filled('q'), fn ($q) => $q->where(fn ($w) => $w
+                ->whereHas('payments', fn ($x) => $shown($x)->when($periode, fn ($y) => $y->where('periode', $periode)))
+                ->when(!$periode, fn ($x) => $x->orWhereIn('id', Payment::notCancelled()->groupBy('student_id')->havingRaw('SUM(credit_out - credit_in) > 0.004')->select('student_id')))))
             ->when($request->get('q'), fn ($q, $s) => $q->named((string) $s))
             ->ofLevel($request->get('niveau'))
             ->addSelect(['reste' => Payment::selectRaw('COALESCE(SUM(montant - paye), 0)')->whereColumn('student_id', 'students.id')->activeDue()])
+            ->selectSub(self::credit(), 'credit')
             ->orderByDesc('reste')->orderBy('nom')->orderBy('id')
             ->paginate(30)->withQueryString();
 
@@ -38,7 +42,34 @@ class PaymentController extends Controller
         $total = PaymentTransaction::sum('montant');
         $remaining = Payment::notCancelled()->selectRaw('SUM(montant - paye) as r')->value('r') ?? 0;
 
-        return view('payments.index', compact('students','noLevel','periode','today','month','total','remaining','seesTotals','lateAlert'));
+        return view('payments.index', compact('students','noLevel','periode','today','month','total','remaining','seesTotals','lateAlert') + ['receivers' => PaymentTransaction::receivers()]);
+    }
+
+    /** Credit left per student, as in SessionBilling::availableCredit. */
+    private static function credit()
+    {
+        return Payment::selectRaw('COALESCE(SUM(credit_out - credit_in), 0)')->whereColumn('student_id', 'students.id')->notCancelled()->toBase();
+    }
+
+    /** Everything about one student's money on one page: pay, credit, months, wrong payments, invoice picture, stop. */
+    public function student(Student $student)
+    {
+        $open = Payment::where('student_id', $student->id)->activeDue()->orderBy('periode')->orderBy('id')->get();
+        return view('payments.student', StudentMonthController::viewData($student) + [
+            'student' => $student, 'open' => $open, 'rest' => round($open->sum(fn ($p) => $p->restant), 2),
+            'credit' => \App\Services\SessionBilling::availableCredit($student), 'lines' => \App\Services\CashFix::lines($student->id),
+            'receivers' => PaymentTransaction::receivers(), 'invoice' => \App\Services\InvoiceImage::data($student),
+            'waLink' => \App\Services\WhatsApp::link(\App\Services\WhatsApp::phone($student)),
+        ]);
+    }
+
+    /** A payment typed wrong: the amount really received and who has it. */
+    public function fixLine(Request $request, PaymentTransaction $transaction)
+    {
+        $data = $request->validate(['montant' => 'required|numeric|min:0|max:100000', 'raison' => 'required|string|max:120']);
+        \App\Services\CashFix::fix($transaction, round((float) $data['montant'], 2),
+            PaymentTransaction::receiverFrom($request), $data['raison']);
+        return redirect(route('payments.student', $transaction->payment->student_id).'#lines')->with('success', 'تصلح الخلاص. السطر القديم باقي فالحركات.');
     }
 
     public function encaisser(Request $request, Payment $payment)
@@ -51,7 +82,7 @@ class PaymentController extends Controller
             'montant' => 'required|numeric|min:0.01',
             'mode' => 'nullable|string',
             'reference' => 'nullable|string',
-        ]);
+        ]) + ['user_id' => PaymentTransaction::receiverFrom($request)];
         // Row lock: a double click / two cashiers cannot both record against the same remaining amount.
         $error = DB::transaction(function () use ($payment, $data) {
             $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
@@ -77,7 +108,7 @@ class PaymentController extends Controller
             'reste' => 'required|numeric',
             'mode' => 'nullable|string',
             'reference' => 'nullable|string',
-        ]);
+        ]) + ['user_id' => PaymentTransaction::receiverFrom($request)];
         $error = DB::transaction(function () use ($student, $data) {
             $open = Payment::where('student_id', $student->id)->activeDue()->orderBy('periode')->orderBy('id')->lockForUpdate()->get();
             $rest = round($open->sum(fn ($p) => $p->restant), 2);
@@ -111,6 +142,7 @@ class PaymentController extends Controller
             'montant' => $amount,
             'mode' => $data['mode'] ?? 'Espèces',
             'reference' => $data['reference'] ?? null,
+            'user_id' => $data['user_id'] ?? null,
         ]);
         $p->paye = round((float) $p->paye + $amount, 2);
         $p->refreshStatut();

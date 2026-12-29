@@ -252,7 +252,8 @@ class StudentController extends Controller
             'montant' => 'required|numeric|min:0.01',
             'mode' => 'nullable|in:Espèces,Virement,Chèque,Carte',
         ]);
-        PeriodBilling::recordAdvance($student, (float) $data['montant'], $data['mode'] ?? 'Espèces', $data['date']);
+        PeriodBilling::recordAdvance($student, (float) $data['montant'], $data['mode'] ?? 'Espèces', $data['date'],
+            userId: \App\Models\PaymentTransaction::receiverFrom($request));
         return back()->with('success', __('Avance enregistrée.'));
     }
 
@@ -811,10 +812,19 @@ class StudentController extends Controller
         return response()->json(PeriodBilling::breakdown($classIds, $subjects, $from->format('Y-m'), $from));
     }
 
-    public function withdraw(Student $student)
+    public function withdraw(Request $request, Student $student)
     {
-        $student->update(['statut' => \App\Services\SessionBilling::WITHDRAWN, 'retire_at' => now()]);
+        // already stopped, only the invoices are left to cancel: keep the way and the day they left
+        $here = in_array($student->statut, ['Actif', SessionBilling::SUSPENDED], true);
+        if ($here || !$request->boolean('annuler')) $student->update(['statut' => SessionBilling::WITHDRAWN, 'retire_at' => now()]);
         \App\Models\StudentAlert::where('student_id', $student->id)->whereNull('read_at')->update(['read_at' => now()]);
+        // asked on the payments page only: a student who never came owes nothing
+        $ids = $request->boolean('annuler') ? Payment::where('student_id', $student->id)->activeDue()->pluck('id')->all() : [];
+        if ($ids) {
+            $request->merge(['payment_ids' => $ids]);
+            $this->cancelPayments($request, $student);
+            return back()->with('success', 'توقف التلميذ(ة)، وتلغاو الفواتير اللي ما تخلصوش ('.count($ids).').');
+        }
         return back()->with('success', __('التلميذ تسجّل كمنسحب (ما مهتمش).'));
     }
 

@@ -61,6 +61,8 @@ class StudentMonthController extends Controller
     public function reset(Request $request, Student $student, string $periode)
     {
         StudentMonths::reset($student, $periode, $request->user()?->id);
-        return redirect(route('students.show', $student).'#m-'.$periode)->with('success', 'رجع '.MonthlyReport::monthLabel($periode).' كيفما كان قبل التعديل.');
+        // the same cards are on the student's card and on the student's payments page
+        $page = route('payments.student', $student);
+        return redirect((url()->previous() === $page ? $page : route('students.show', $student)).'#m-'.$periode)->with('success', 'رجع '.MonthlyReport::monthLabel($periode).' كيفما كان قبل التعديل.');
     }
 }

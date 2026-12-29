@@ -12,6 +12,7 @@
 .ps-h h2 { margin:0; font-size:19px; font-weight:700; } .ps-h h2 a { color:#fff; text-decoration:none; } .ps-h h2 a:hover { text-decoration:underline; }
 .ps-c { font-size:13px; color:#bfd3f7; margin-top:4px; }
 .ps-r { font-size:13px; color:#bfd3f7; } .ps-r strong { font-size:21px; color:var(--gold); margin-inline-start:6px; white-space:nowrap; }
+.ps-r { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
 .ps-b { padding:16px 22px 20px; }
 .ps-all { border:1px solid #cbd5e1; border-radius:12px; margin-bottom:14px; background:#f8fafc; }
 .ps-all > summary { cursor:pointer; list-style:none; padding:10px 14px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; font-size:14px; color:#475569; }
@@ -45,9 +46,11 @@
 <section class="card ps" id="s-{{ $s->id }}">
  <div class="ps-h">
   <div><h2><a href="{{ route('students.show', $s) }}">{{ $s->full_name }}</a></h2><div class="ps-c">{{ $s->schoolClasses->pluck('nom')->join('، ') ?: $s->schoolClass?->nom }}</div></div>
-  <div class="ps-r">@if($rest > 0)باقي عليه <strong><span class="ltr-num">{{ $money($rest) }}</span> درهم</strong>@else<span class="tag tag-on">خلص كلشي</span>@endif</div>
+  <div class="ps-r">@if($rest > 0)باقي عليه <strong><span class="ltr-num">{{ $money($rest) }}</span> درهم</strong>@else<span class="tag {{ $all->isEmpty() ? 'tag-off' : 'tag-on' }}">{{ $all->isEmpty() ? 'بلا فاتورة' : 'خلص كلشي' }}</span>@endif
+   @if($s->credit > 0.004)<span class="tag tag-hand">رصيد زايد: <span class="ltr-num">{{ $money($s->credit) }}</span> درهم</span>@endif
+   <a class="btn btn-gold btn-like" href="{{ route('payments.student', $s) }}">بدل فالحساب</a></div>
  </div>
- <div class="ps-b">
+ @if($list->isNotEmpty())<div class="ps-b">
   @if($n > 1)
   <details class="ps-all"><summary><span class="btn btn-gold btn-like">خلص كلشي: <span class="ltr-num" style="margin-inline:5px">{{ $money($rest) }}</span> درهم</span><span>{{ $n === 2 ? 'جوج شهور مجموعين' : $n.' شهور مجموعين' }}</span></summary>
    @include('payments.partials.pay-form', ['action' => route('payments.encaisser_tout', $s), 'rest' => $rest, 'all' => true])
@@ -82,7 +85,7 @@
   </div>
   @if($i && $open->isNotEmpty())</details>@endif
   @endforeach
- </div>
+ </div>@endif
 </section>
 @empty<div class="card empty">ما كاين حتى تلميذ(ة) بهاد البحث.</div>@endforelse
 </div>

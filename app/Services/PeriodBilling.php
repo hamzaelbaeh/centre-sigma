@@ -223,7 +223,7 @@ class PeriodBilling
      * credit_out makes SessionBilling::availableCredit apply it to the next invoice(s).
      * Never returns null when $cash > 0 — independent of class / invoice.
      */
-    public static function recordAdvance(Student $student, float $cash, string $mode = 'Espèces', ?string $date = null, ?string $reference = null, ?string $periode = null): ?Payment
+    public static function recordAdvance(Student $student, float $cash, string $mode = 'Espèces', ?string $date = null, ?string $reference = null, ?string $periode = null, ?int $userId = null): ?Payment
     {
         $cash = round(max(0, $cash), 2);
         if ($cash <= 0) return null;
@@ -250,6 +250,7 @@ class PeriodBilling
             'montant' => $cash,
             'mode' => $mode !== '' ? $mode : 'Espèces',
             'reference' => $reference,
+            'user_id' => $userId,
         ]);
         return $payment;
     }
