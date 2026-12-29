@@ -33,6 +33,14 @@ class Student extends Model
     {
         return ['date_naissance'=>'date','date_inscription'=>'date','suspendu_at'=>'datetime','retire_at'=>'datetime'];
     }
+    /** Every word typed is in the last name, the first name or the matricule: the full name finds the student too. */
+    public function scopeNamed($q, string $text)
+    {
+        foreach (preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) as $w) {
+            $q->where(fn ($s) => $s->where('nom', 'like', "%$w%")->orWhere('prenom', 'like', "%$w%")->orWhere('matricule', 'like', "%$w%"));
+        }
+        return $q;
+    }
     public function getFullNameAttribute(): string { return trim($this->nom.' '.$this->prenom); }
     public function schoolClass(): BelongsTo { return $this->belongsTo(SchoolClass::class, 'class_id'); }
     public function schoolClasses(): BelongsToMany

@@ -111,6 +111,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::post('payments/{payment}/encaisser', [PaymentController::class, 'encaisser'])->name('payments.encaisser');
+    Route::post('payments/student/{student}/encaisser', [PaymentController::class, 'encaisserTout'])->name('payments.encaisser_tout');
     Route::post('payments/generate', [PaymentController::class, 'generateMensualites'])->name('payments.generate');
     Route::get('payments/stats', [PaymentController::class, 'stats'])->middleware('totals')->name('payments.stats');
     Route::post('alerts/{alert}/read', [PaymentController::class, 'readAlert'])->middleware('totals')->name('alerts.read');

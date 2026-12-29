@@ -139,9 +139,7 @@ class ExportController extends Controller
             $q->where('periode', $periode);
         }
         if ($s = $request->get('q')) {
-            $q->whereHas('student', function ($w) use ($s) {
-                $w->where('nom', 'like', "%$s%")->orWhere('prenom', 'like', "%$s%");
-            });
+            $q->whereHas('student', fn ($w) => $w->named((string) $s));
         }
 
         $headers = [
