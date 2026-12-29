@@ -17,7 +17,7 @@
  <div class="ml-f ml-a"><span class="ml-l">خاصو يخلص</span><strong><span data-amount class="ltr-num">{{ $l ? $money($l['skip'] ? 0 : $l['amount']) : '0' }}</span> درهم</strong>
   <small><i class="six" data-six="{{ $n }}" aria-hidden="true">@for($i = 1; $i <= 6; $i++)<b></b>@endfor</i> <span data-periods>{{ $n === 6 ? 'الشهر كامل' : $n.' من 6 فترات' }}</span></small></div>
  <div class="ml-x">
-  @if($open && $l)<label class="ml-skip"><input autocomplete="off" type="checkbox" data-f="skip" @checked($l['skip'])> ما تحسبهاش هاد الشهر</label>
+  @if($open && $l)<label class="ml-skip"><input autocomplete="off" type="checkbox" data-f="skip" @checked($l['skip'])> <span>معفي هاد الشهر<small>ما كتدخلش فالفاتورة ديالو</small></span></label>
   @elseif($open)<button class="btn btn-ghost" type="button" data-remove>حيد</button>@endif
  </div>
 </div>

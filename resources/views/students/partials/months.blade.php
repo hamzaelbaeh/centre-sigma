@@ -14,6 +14,18 @@
 .mc { padding:0; overflow:hidden; scroll-margin-top:76px; border-radius:16px; }
 .mc-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px 24px; padding:16px 22px; background:var(--navy); }
 .mc h3 { margin:0; font-size:19px; font-weight:700; color:#fff; }
+.months-fold { grid-template-columns:minmax(0,1fr); gap:10px; }
+.months + .months-fold { margin-top:18px; }
+.months-fold .mc { display:block; }
+.months-fold .mc-head { cursor:pointer; list-style:none; background:#fff; flex-wrap:nowrap; }
+.months-fold .mc-head::-webkit-details-marker { display:none; }
+.months-fold .mc-head:hover { background:#f8fafc; }
+.months-fold .mc-head:focus-visible { outline:3px solid #93c5fd; outline-offset:-3px; }
+.months-fold .mc-title { flex:1; }
+.months-fold .mc-sum strong { color:var(--text); } .months-fold .mc-sum div { color:#64748b; } .months-fold h3 { color:var(--navy); }
+.months-fold .mc[open] .mc-head { border-bottom:1px solid var(--border); }
+.mc-arrow { flex:none; width:10px; height:10px; margin:0 6px; border:solid var(--navy); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
+.mc[open] .mc-arrow { transform:rotate(-135deg); }
 .mc-title { display:flex; gap:8px 10px; flex-wrap:wrap; align-items:center; }
 .mc-sum { display:flex; gap:26px; }
 .mc-sum div { font-size:12.5px; color:#bfd3f7; }
@@ -37,7 +49,7 @@
 .six b { width:9px; height:9px; border-radius:3px; background:#dbe3ee; }
 .six[data-six="6"] b, .six[data-six="5"] b:nth-child(-n+5), .six[data-six="4"] b:nth-child(-n+4), .six[data-six="3"] b:nth-child(-n+3), .six[data-six="2"] b:nth-child(-n+2), .six[data-six="1"] b:first-child { background:#2563eb; }
 .ml-skip { display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; min-height:44px; }
-.ml-skip input { width:18px; height:18px; }
+.ml-skip input { width:18px; height:18px; flex:none; } .ml-skip small { margin-top:2px; font-size:11.5px; }
 .ml.is-skip .ml-name, .ml.is-skip .ml-f { opacity:.55; } .ml.is-skip .six b { background:#dbe3ee !important; }
 .months-block [hidden] { display:none !important; }
 .mc-none { color:#64748b; padding:18px 0 4px; margin:0; }
@@ -47,6 +59,8 @@
 .mc-pre.err { background:#fee2e2; color:#991b1b; }
 .mc-act { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; padding-top:18px; align-items:center; }
 .mc-act .btn { min-height:46px; padding-inline:20px; font-size:14px; }
+.mc-total { display:flex; gap:10px; align-items:center; min-height:46px; padding:0 18px; border-radius:10px; background:#eef3fb; color:var(--navy); font-size:14px; }
+.mc-total strong { font-size:18px; font-weight:700; white-space:nowrap; }
 .mc-act form { margin:0; margin-inline-start:auto; }
 @container (max-width:820px) {
  .ml { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px; }
@@ -58,6 +72,8 @@
 @container (max-width:480px) {
  .mc-head, .mc-body { padding-inline:16px; }
  .mc-sum strong { font-size:16px; }
+ .months-fold .mc-head { flex-wrap:wrap; } .months-fold .mc-sum { order:3; }
+ .mc-total { flex:1 1 100%; justify-content:space-between; }
  .mc-act .btn, .mc-act form { flex:1 1 100%; justify-content:center; } .mc-act form .btn { width:100%; }
 }
 @media (max-width:1100px) { .months { grid-template-columns:minmax(0,1fr); } }
@@ -65,11 +81,17 @@
 @endpush
 <div dir="rtl" id="months" class="months-block">
 <h2>حساب الشهور</h2>
-<div class="months">
-@foreach($cards as $p => $c)
-@php $rest = max(0, $c['due'] - $c['paid']); $open = $c['open']; @endphp
-<section class="card mc" id="m-{{ $p }}" data-card data-url="{{ route('students.months.store', [$student, $p]) }}" data-first="{{ $p }}-01" data-last="{{ \Carbon\Carbon::parse($p.'-01')->endOfMonth()->toDateString() }}">
- <div class="mc-head">
+@php
+  // nothing left to pay and nothing to compute again: the month is folded under an arrow, below the others
+  [$settled, $unsettled] = collect($cards)->partition(fn ($c) => $c['due'] - $c['paid'] <= 0.004 && abs($c['total'] - $c['due']) <= 0.05);
+@endphp
+@foreach(['months' => $unsettled, 'months months-fold' => $settled] as $group => $list)
+@continue($list->isEmpty())
+<div class="{{ $group }}">
+@foreach($list as $p => $c)
+@php $rest = max(0, $c['due'] - $c['paid']); $open = $c['open']; $fold = $list === $settled; @endphp
+<{{ $fold ? 'details' : 'section' }} class="card mc" id="m-{{ $p }}" data-card data-url="{{ route('students.months.store', [$student, $p]) }}" data-first="{{ $p }}-01" data-last="{{ \Carbon\Carbon::parse($p.'-01')->endOfMonth()->toDateString() }}">
+ <{{ $fold ? 'summary' : 'div' }} class="mc-head">
   <div class="mc-title">
    <h3>{{ $c['label'] }}</h3>
    @if(!$c['invoice'])<span class="tag tag-off">بلا فاتورة</span>
@@ -83,7 +105,8 @@
    <div>خلص<strong><span class="ltr-num">{{ $money($c['paid']) }}</span> درهم</strong></div>
    <div @class(['left' => $rest > 0])>باقي عليه<strong><span class="ltr-num">{{ $money($rest) }}</span> درهم</strong></div>
   </div>
- </div>
+  @if($fold)<span class="mc-arrow" aria-hidden="true"></span>@endif
+ </{{ $fold ? 'summary' : 'div' }}>
  <div class="mc-body">
   <div data-lines>
   @foreach($c['lines'] as $l)@include('students.partials.month-line')@endforeach
@@ -97,6 +120,7 @@
   <div class="mc-act">
    <button class="btn btn-gold" type="button" data-save>إعادة الحساب</button>
    <button class="btn btn-outline" type="button" data-add>+ زيد مادة</button>
+   <div class="mc-total">المجموع <strong><span class="ltr-num" data-total>{{ $money($c['total']) }}</span> درهم</strong></div>
    <button class="btn btn-ghost" type="button" data-cancel hidden>خليه كيفما هو</button>
    @if($c['edit'])
    <form method="POST" action="{{ route('students.months.reset', [$student, $p]) }}" onsubmit="return confirm('نرجعو هاد الشهر كيفما كان قبل التعديل؟')">@csrf
@@ -105,9 +129,10 @@
   </div>
   @else<p class="mc-none">هاد الشهر باقي ما بداش. كيتحل للتعديل ملي يبدا.</p>@endif
  </div>
-</section>
+</{{ $fold ? 'details' : 'section' }}>
 @endforeach
 </div>
+@endforeach
 <template id="line-template">@include('students.partials.month-line', ['l' => null, 'open' => true])</template>
 </div>
 @push('scripts')
@@ -117,13 +142,16 @@
   const fmt = v => new Intl.NumberFormat('de-DE', {maximumFractionDigits: 2}).format(v);
   const months = @json(\App\Services\MonthlyReport::MONTHS);
   const inWords = v => { const [y, m, d] = v.split('-'); return v ? Number(d) + ' ' + months[m - 1] + ' ' + y : ''; };
+  // a folded month that was just saved or put back stays open after the reload
+  const here = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
+  if (here) { here.open = true; here.scrollIntoView(); }
   document.querySelectorAll('[data-card]').forEach(card => {
     const add = card.querySelector('[data-add]'), save = card.querySelector('[data-save]'); if (!save) return;
     const box = card.querySelector('[data-preview]'), list = card.querySelector('[data-lines]');
     const f = (row, n) => row.querySelector('[data-f="' + n + '"]');
     const rows = () => [...list.querySelectorAll('[data-line]')];
     const first = JSON.stringify(read());
-    let timer, turn = 0;
+    let timer, turn = 0, touched = false;
     const say = row => row.querySelectorAll('[data-say]').forEach(e => {
       const v = f(row, e.dataset.say).value, end = e.dataset.say === 'stop_on';
       e.textContent = inWords(v) || e.dataset.empty || '';
@@ -153,7 +181,9 @@
     const ready = () => rows().every(r => (r.dataset.subject || f(r, 'class_id').value) && f(r, 'prix').value !== '' && ['start_on', 'stop_on'].every(n => !f(r, n).validity.badInput));
     async function preview(){
       const mine = ++turn;
-      if (JSON.stringify(read()) === first || !ready()) return show([]);
+      const same = JSON.stringify(read()) === first;
+      if ((same && !touched) || !ready()) return show([]);
+      touched = true;
       try {
         const j = await send(card.dataset.url + '/preview'); if (mine !== turn) return;
         j.lines.forEach(l => {
@@ -162,6 +192,8 @@
           row.querySelector('[data-periods]').textContent = l.periods === 6 ? 'الشهر كامل' : l.periods + ' من 6 فترات';
           row.querySelector('[data-six]').dataset.six = l.periods;
         });
+        card.querySelector('[data-total]').textContent = fmt(j.months[0].after);
+        if (same) return show([]);
         const out = j.months.map(m => m.label + ': ' + (m.before === m.after ? 'كيبقى ' + fmt(m.after) + ' درهم، غير المواد اللي تبدلو' : 'من ' + fmt(m.before) + ' درهم لـ ' + fmt(m.after) + ' درهم'));
         if (j.ended.length) out.push('كتوقف من بعد هاد الشهر: ' + j.ended.join('، '));
         if (j.begun.length) out.push('كتزاد للتلميذ وكتكمل فالشهور الجاية: ' + j.begun.join('، '));
