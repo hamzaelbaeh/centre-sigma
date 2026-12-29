@@ -270,6 +270,9 @@ class StudentController extends Controller
             'periode' => 'nullable|required_if:scope,month|date_format:Y-m',
             'rebill' => 'nullable|boolean',
         ]);
+        if ($data['scope'] === 'month' && \App\Services\StudentMonths::edit($student, $data['periode'])) {
+            return back()->withErrors(['periode' => 'هاد الشهر معدل بيدك. بدل الثمن من «حساب الشهور».']);
+        }
         if ($data['scope'] === 'permanent') {
             $student->subjects()->updateExistingPivot($data['subject_id'], ['prix' => round((float) $data['prix'], 2)]);
         } else {
@@ -706,6 +709,9 @@ class StudentController extends Controller
         if ($error) throw \Illuminate\Validation\ValidationException::withMessages(['new_class_id' => $error]);
         $s = \App\Services\SubjectSwitches::make($student, (int) $data['old_subject_id'], $data['stop_on'], $class, $data['start_on'], (float) $data['new_prix']);
         if (!$s->oldClass) throw \Illuminate\Validation\ValidationException::withMessages(['old_subject_id' => 'المادة القديمة ما عندها حتى قسم، يعني ما كتتفوترش. بدّلها من المواد لتحت.']);
+        if ($m = \App\Services\StudentMonths::firstEditedFrom($student, $s->stop_on->format('Y-m'))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['stop_on' => 'شهر '.\App\Services\MonthlyReport::monthLabel($m).' معدل بيدك. بدل المادة من «حساب الشهور».']);
+        }
         $last = \App\Services\SubjectSwitches::of($student)->last();
         $min = collect([$student->date_inscription, $last?->start_on])->filter()->max();
         if ($min && $s->stop_on->lt($min->copy()->startOfDay())) {
@@ -734,6 +740,9 @@ class StudentController extends Controller
         abort_unless((int) $switch->student_id === (int) $student->id, 404);
         if (\App\Services\SubjectSwitches::of($student)->last()?->id !== $switch->id) {
             return back()->withErrors(['switch' => 'خاصك تلغي آخر تبديل هو الأول.']);
+        }
+        if ($m = \App\Services\StudentMonths::firstEditedFrom($student, $switch->stop_on->format('Y-m'))) {
+            return back()->withErrors(['switch' => 'شهر '.\App\Services\MonthlyReport::monthLabel($m).' معدل بيدك. رجعو كيفما كان من «حساب الشهور» هو الأول.']);
         }
         \App\Services\SubjectSwitches::undo($student, $switch);
         return back()->with('success', 'تلغى التبديل ورجعات المادة القديمة.');

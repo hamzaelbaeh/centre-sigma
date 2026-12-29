@@ -7,7 +7,7 @@
     $typeNames = ['Student' => 'تلميذ', 'ParentGuardian' => 'ولي أمر', 'Payment' => 'فاتورة', 'PaymentTransaction' => 'خلاص', 'Teacher' => 'أستاذ',
         'SchoolClass' => 'قسم', 'Subject' => 'مادة', 'ClassSession' => 'حصة', 'TimetableSlot' => 'استعمال الزمن', 'Expense' => 'مصروف', 'Fee' => 'ثمن',
         'TeacherPayroll' => 'أجرة أستاذ', 'Staff' => 'موظف', 'StaffPayroll' => 'أجرة موظف', 'User' => 'مستخدم', 'Departure' => 'خروج تلميذ',
-        'StudentPriceOverride' => 'ثمن خاص بتلميذ', 'SubjectSwitch' => 'تبديل مادة', 'SessionAdjustment' => 'تصحيح عدد الحصص', 'Setting' => 'الإعدادات'];
+        'StudentPriceOverride' => 'ثمن خاص بتلميذ', 'SubjectSwitch' => 'تبديل مادة', 'StudentMonthEdit' => 'تعديل شهر ديال تلميذ', 'SessionAdjustment' => 'تصحيح عدد الحصص', 'Setting' => 'الإعدادات'];
     $fields = ['statut' => 'الحالة', 'montant' => 'المبلغ', 'paye' => 'المؤدى', 'periode' => 'الشهر', 'nom' => 'النسب', 'prenom' => 'الاسم',
         'telephone' => 'الهاتف', 'class_id' => 'القسم', 'teacher_id' => 'الأستاذ', 'student_id' => 'التلميذ', 'date' => 'التاريخ', 'mode' => 'الطريقة',
         'debut' => 'البداية', 'fin' => 'النهاية', 'salle' => 'القاعة', 'jour' => 'النهار', 'prix' => 'الثمن', 'remise' => 'التخفيض', 'note' => 'ملاحظة',
