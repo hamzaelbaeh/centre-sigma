@@ -47,10 +47,11 @@
    <option data-url="{{ route('payments.encaisser_tout', $student) }}" data-rest="{{ $rest }}">كلشي، القديم هو الأول ({{ $money($rest) }} درهم)</option>
    @foreach($open as $p)<option data-url="{{ route('payments.encaisser', $p) }}" data-rest="{{ $p->restant }}">{{ $label($p->periode) }} ({{ $money($p->restant) }} درهم)</option>@endforeach
   </select></label>
-  <label><span class="ml-l">المبلغ (درهم)</span><input class="form-input" type="number" step="0.01" min="0.01" max="{{ $rest }}" inputmode="decimal" name="montant" value="{{ $rest }}" autocomplete="off" required></label>
+  <label><span class="ml-l">المبلغ (درهم)</span><input class="form-input" type="number" step="0.01" min="0.01" data-rest="{{ $rest }}" inputmode="decimal" name="montant" value="{{ $rest }}" autocomplete="off" required></label>
   <label><span class="ml-l">تاريخ الخلاص</span><input class="form-input" type="date" name="date" value="{{ today()->toDateString() }}" autocomplete="off" required></label>
   <label><span class="ml-l">كيفاش خلص</span><select class="form-select" name="mode">@foreach(['Espèces', 'Virement', 'Chèque', 'Carte'] as $m)<option value="{{ $m }}">{{ __($m, [], 'ar') }}</option>@endforeach</select></label>
   @include('payments.partials.receiver')
+  <p class="pf-n" data-extra role="status" hidden></p>
   <button class="btn btn-gold" type="submit">سجل الخلاص</button>
  </form>
  @if($admin && $credit > 0.004)
@@ -123,12 +124,12 @@
 </section>
 </div>
 @endsection
+@include('payments.partials.pay-script')
 @push('scripts')
 <script>
-document.querySelectorAll('[data-pay]').forEach(f => f.addEventListener('submit', () => { const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'كيتسجل...'; }));
 document.querySelector('[data-what]')?.addEventListener('change', e => {
   const o = e.target.selectedOptions[0], f = e.target.form;
-  f.action = o.dataset.url; f.montant.max = f.montant.value = o.dataset.rest;
+  f.action = o.dataset.url; f.montant.dataset.rest = f.montant.value = o.dataset.rest; f.montant.dispatchEvent(new Event('input', {bubbles: true}));
 });
 (function(){
   const cv = document.getElementById('inv'); if (!cv) return;

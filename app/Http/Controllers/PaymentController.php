@@ -84,22 +84,22 @@ class PaymentController extends Controller
             'reference' => 'nullable|string',
         ]) + ['user_id' => PaymentTransaction::receiverFrom($request)];
         // Row lock: a double click / two cashiers cannot both record against the same remaining amount.
-        $error = DB::transaction(function () use ($payment, $data) {
+        $credit = 0.0;
+        $error = DB::transaction(function () use ($payment, $data, &$credit) {
             $fresh = Payment::whereKey($payment->id)->lockForUpdate()->first();
             if ($fresh->statut === 'Annulé' || $fresh->restant <= 0) return __('Cette facture est déjà soldée.');
-            // The extra money used to be dropped without a word, and the next month stayed unpaid.
-            if ((float) $data['montant'] > $fresh->restant + 0.004) {
-                return 'باقي فهاد الشهر غير '.self::dh($fresh->restant).' درهم، وكتبتي '.self::dh($data['montant']).' درهم. ما تسجل والو. باش تخلص كثر من شهر، استعمل «خلص كلشي» فصفحة خلاص التلاميذ.';
-            }
-            self::record($fresh, (float) $data['montant'], $data);
+            if (!$fresh->student && (float) $data['montant'] > $fresh->restant + 0.004) return 'المبلغ كثر من الباقي. ما تسجل والو.';
+            // This month first, then the other open months, and what is still left becomes credit.
+            $others = Payment::where('student_id', $fresh->student_id)->whereKeyNot($fresh->id)->activeDue()->orderBy('periode')->orderBy('id')->lockForUpdate()->get();
+            $credit = self::spread($fresh->student, collect([$fresh])->concat($fresh->student ? $others : []), $data);
             return null;
         });
         if ($error) return $this->backToStudent($request, $payment->student_id)->withErrors(['montant' => $error]);
         if ($payment->student) \App\Services\SessionBilling::checkAfterPayment($payment->student);
-        return $this->backToStudent($request, $payment->student_id)->with('success', __('Paiement encaissé.'));
+        return $this->backToStudent($request, $payment->student_id)->with('success', __('Paiement encaissé.').self::creditNote($credit));
     }
 
-    /** One amount for all the open months of a student: the oldest month is paid first. */
+    /** One amount for all the open months of a student: the oldest month is paid first, the extra becomes credit. */
     public function encaisserTout(Request $request, Student $student)
     {
         $data = $request->validate([
@@ -109,27 +109,41 @@ class PaymentController extends Controller
             'mode' => 'nullable|string',
             'reference' => 'nullable|string',
         ]) + ['user_id' => PaymentTransaction::receiverFrom($request)];
-        $error = DB::transaction(function () use ($student, $data) {
+        $credit = 0.0;
+        $error = DB::transaction(function () use ($student, $data, &$credit) {
             $open = Payment::where('student_id', $student->id)->activeDue()->orderBy('periode')->orderBy('id')->lockForUpdate()->get();
             $rest = round($open->sum(fn ($p) => $p->restant), 2);
             if ($rest <= 0) return 'هاد التلميذ(ة) ما باقي عليه والو.';
             // What the page showed is no longer true: a double click, or someone else recorded a payment meanwhile.
             if (abs($rest - (float) $data['reste']) > 0.004) return 'الباقي تبدل: دابا هو '.self::dh($rest).' درهم. ما تسجل والو، شوف المبلغ وعاود.';
-            if ((float) $data['montant'] > $rest + 0.004) return 'الباقي كامل هو '.self::dh($rest).' درهم، وكتبتي '.self::dh($data['montant']).' درهم. ما تسجل والو.';
-            $left = round((float) $data['montant'], 2);
-            foreach ($open as $p) {
-                $part = round(min($left, $p->restant), 2);
-                if ($part <= 0) break;
-                self::record($p, $part, $data);
-                $left = round($left - $part, 2);
-            }
+            $credit = self::spread($student, $open, $data);
             return null;
         });
         if ($error) return $this->backToStudent($request, $student->id)->withErrors(['montant' => $error]);
         \App\Services\SessionBilling::checkAfterPayment($student);
         $rest = Payment::where('student_id', $student->id)->activeDue()->get()->sum(fn ($p) => $p->restant);
         return $this->backToStudent($request, $student->id)
-            ->with('success', 'تسجل الخلاص ديال '.$student->full_name.': '.self::dh($data['montant']).' درهم. الباقي: '.self::dh($rest).' درهم.');
+            ->with('success', 'تسجل الخلاص ديال '.$student->full_name.': '.self::dh($data['montant']).' درهم. الباقي: '.self::dh($rest).' درهم.'.self::creditNote($credit));
+    }
+
+    /** Inside a transaction, on locked invoices: pays them in the given order and keeps the rest as credit (returned). */
+    private static function spread(?Student $student, iterable $invoices, array $data): float
+    {
+        $left = round((float) $data['montant'], 2);
+        foreach ($invoices as $p) {
+            $part = round(min($left, $p->restant), 2);
+            if ($part <= 0) continue;
+            self::record($p, $part, $data);
+            $left = round($left - $part, 2);
+        }
+        if ($left < 0.005 || !$student) return 0.0;
+        \App\Services\PeriodBilling::recordAdvance($student, $left, $data['mode'] ?? 'Espèces', $data['date'], $data['reference'] ?? null, userId: $data['user_id'] ?? null);
+        return $left;
+    }
+
+    private static function creditNote(float $credit): string
+    {
+        return $credit > 0.004 ? ' الزايد '.self::dh($credit).' درهم تسجل كرصيد، وكينقص من الفاتورة الجاية.' : '';
     }
 
     /** Inside a transaction, on a locked invoice. */

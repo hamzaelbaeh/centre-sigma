@@ -5,6 +5,7 @@ use App\Models\Payment;
 use App\Models\PaymentTransaction;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\SessionBilling;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -77,15 +78,33 @@ class PaymentsByStudentTest extends TestCase
         $this->assertSame(100.0, (float) PaymentTransaction::sum('montant'));
     }
 
-    public function test_money_above_what_is_left_is_refused_never_dropped(): void
+    public function test_money_above_what_is_left_pays_the_other_months_then_becomes_credit(): void
     {
         $s = $this->student('Alami', 'Sara', ['2026-11' => [300, 225], '2026-12' => [300, 0]]);
         $dec = Payment::where('periode', '2026-12')->first();
-        $this->post(route('payments.encaisser', $dec), ['date' => '2026-12-29', 'montant' => 375])->assertSessionHasErrors('montant');
-        $this->post(route('payments.encaisser_tout', $s), ['date' => '2026-12-29', 'montant' => 400, 'reste' => 375])->assertSessionHasErrors('montant');
-        $this->assertSame(0, PaymentTransaction::count());
-        $this->post(route('payments.encaisser', $dec), ['date' => '2026-12-29', 'montant' => 300])->assertSessionHasNoErrors();
-        $this->assertSame(['2026-11' => 225.0, '2026-12' => 300.0], $this->paid($s));
+        $form = ['date' => '2026-12-29', 'montant' => 400, 'reference' => 'R1'];
+        $this->post(route('payments.encaisser', $dec), $form)->assertSessionHasNoErrors();
+        $this->post(route('payments.encaisser', $dec), $form)->assertSessionHasErrors('montant');
+        $this->assertSame([300.0, 75.0, 25.0], PaymentTransaction::orderBy('id')->pluck('montant')->map(fn ($v) => (float) $v)->all());
+        $this->assertSame([$this->sec->id], PaymentTransaction::pluck('user_id')->unique()->map(fn ($v) => (int) $v)->values()->all());
+        $this->assertSame(0, Payment::where('student_id', $s->id)->activeDue()->count());
+        $this->assertSame(25.0, SessionBilling::availableCredit($s));
+    }
+
+    public function test_the_extra_of_one_month_or_of_everything_becomes_credit(): void
+    {
+        $a = $this->student('Alami', 'Sara', ['2026-12' => [130, 75]]);
+        $this->post(route('payments.encaisser', $a->payments()->first()), ['date' => '2026-12-29', 'montant' => 75])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', fn ($m) => str_contains($m, '20 درهم'));
+        $this->assertSame(20.0, SessionBilling::availableCredit($a));
+
+        $b = $this->student('Berrada', 'Omar', ['2026-11' => [300, 225], '2026-12' => [300, 0]]);
+        $form = ['date' => '2026-12-29', 'montant' => 400, 'reste' => 375];
+        $this->post(route('payments.encaisser_tout', $b), $form)->assertSessionHasNoErrors();
+        $this->post(route('payments.encaisser_tout', $b), $form)->assertSessionHasErrors('montant');
+        $this->assertSame(25.0, SessionBilling::availableCredit($b));
+        $this->assertSame(475.0, (float) PaymentTransaction::sum('montant'));
+        $this->get(route('payments.index'))->assertOk()->assertSee('رصيد زايد')->assertDontSee('max="', false);
     }
 
     public function test_cancelled_invoices_are_neither_shown_nor_paid(): void

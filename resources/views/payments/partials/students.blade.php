@@ -90,8 +90,4 @@
 @empty<div class="card empty">ما كاين حتى تلميذ(ة) بهاد البحث.</div>@endforelse
 </div>
 {{ $students->links() }}
-@push('scripts')
-<script>
-document.querySelectorAll('[data-pay]').forEach(f => f.addEventListener('submit', () => { const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'كيتسجل...'; }));
-</script>
-@endpush
+@include('payments.partials.pay-script')
