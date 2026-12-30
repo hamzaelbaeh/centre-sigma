@@ -219,7 +219,7 @@ class DashboardController extends Controller
         foreach ($subjects as $sid => $sub) {
             // only students actually invoiced for this subject in the period (inactive classes/subjects are not counted)
             $act = collect(array_keys($cur['subjStudents'][$sid] ?? []));
-            $teachers = $sub->teachers->map(fn ($t) => $t->full_name)
+            $teachers = $sub->teachers->toBase()->map(fn ($t) => $t->full_name) // toBase: merging names into an empty model collection crashes
                 ->merge($slots->where('subject_id', $sid)->map(fn ($sl) => $sl->teacher?->full_name))
                 ->filter()->unique()->values();
             $due = $cur['bySubject'][$sid] ?? 0;
