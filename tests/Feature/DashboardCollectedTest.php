@@ -131,4 +131,36 @@ class DashboardCollectedTest extends TestCase
         $this->assertEqualsWithDelta(100, $dec['late'], 0.01);
         $this->assertEqualsWithDelta(0, $dec['ahead'], 0.01);
     }
+
+    public function test_a_correction_on_an_old_invoice_keeps_the_month_card_adding_up(): void
+    {
+        Carbon::setTestNow('2026-12-31 10:00:00');
+        $u = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $mk = fn ($n) => Student::create(['nom' => $n, 'prenom' => 'P', 'statut' => 'Actif', 'niveau_scolaire' => '1ère bac', 'date_inscription' => '2026-11-01']);
+        // G: 150 typed on the November invoice of 100, the 50 too much taken back in December. December paid 150.
+        $g = $mk('G');
+        $nov = $this->pay($g, 'Mensualité', '2026-11', 100, 100);
+        $this->tx($nov, '2026-11-05', 150);
+        $this->tx($nov, '2026-12-17', -50);
+        $this->tx($this->pay($g, 'Mensualité', '2026-12', 150, 150), '2026-12-05', 150);
+        // H: November paid late, December in time.
+        $h = $mk('H');
+        $this->tx($this->pay($h, 'Mensualité', '2026-11', 80, 80), '2026-12-06', 80);
+        $this->tx($this->pay($h, 'Mensualité', '2026-12', 80, 80), '2026-12-06', 80);
+
+        $dec = $this->actingAs($u)->get(route('dashboard'))->assertOk()->viewData('kpi');
+        $this->assertEqualsWithDelta(230, $dec['own_paid'], 0.01);
+        $this->assertEqualsWithDelta(230, $dec['own_now'], 0.01);
+        $this->assertEqualsWithDelta(0, $dec['own_after'], 0.01);
+        $this->assertEqualsWithDelta(80, $dec['late'], 0.01);
+        $this->assertEqualsWithDelta(0, $dec['ahead'], 0.01);
+
+        foreach ([['p' => 'prev'], ['p' => 'month', 'm' => '2026-12']] as $q) {
+            $k = $this->get(route('dashboard', $q))->assertOk()->viewData('kpi');
+            $this->assertEqualsWithDelta($k['own_paid'], $k['own_before'] + $k['own_now'] + $k['own_after'], 0.01);
+        }
+        $nov = $this->get(route('dashboard', ['p' => 'prev']))->viewData('kpi');
+        $this->assertEqualsWithDelta(100, $nov['own_now'], 0.01);
+        $this->assertEqualsWithDelta(80, $nov['own_after'], 0.01);
+    }
 }

@@ -146,7 +146,7 @@ class DashboardController extends Controller
             'own_paid' => $cur['paid'], 'own_now' => $cur['own_now'], 'own_before' => $cur['own_before'], 'own_after' => $cur['own_after'],
             'own_now_rate' => $cur['due'] > 0 ? round($cur['own_now'] / $cur['due'] * 100) : 0,
             // Money inside "collected" that belongs to other months.
-            'late' => $cur['late'], 'ahead' => max(0, round($cur['collected'] - $cur['late'] - $cur['own_now'] - $cur['own_before'], 2)),
+            'late' => $cur['late'], 'ahead' => max(0, round($cur['collected'] - $cur['late_net'] - $cur['own_now'] - $cur['own_before'], 2)),
             'active' => $cur['active'], 'suspended' => $cur['suspended'], 'new' => $cur['new'], 'left' => $cur['left'],
         ];
         $kpiPrev = [
@@ -371,10 +371,15 @@ class DashboardController extends Controller
         return [round((float) $cashIn, 2), (float) $carry, round((float) $late, 2)];
     }
 
-    /** Cash of one student dated after $b. */
-    private function cashAfter(Student $s, Carbon $b): float
+    /** One student: [cash of the period received on older invoices (corrections included), cash received after it]. */
+    private function lateAndAfter(Student $s, Carbon $a, Carbon $b): array
     {
-        return isset($this->tx) ? (float) ($this->tx->get($s->id) ?? collect())->filter(fn ($t) => $t['date'] > $b->toDateString())->sum('montant') : 0.0;
+        $list = isset($this->tx) ? ($this->tx->get($s->id) ?? collect()) : collect();
+        $aD = $a->toDateString(); $bD = $b->toDateString(); $m = $a->format('Y-m');
+        return [
+            round((float) $list->filter(fn ($t) => $t['date'] >= $aD && $t['date'] <= $bD && $t['type'] !== 'Acompte' && $t['periode'] < $m)->sum('montant'), 2),
+            max(0, round((float) $list->filter(fn ($t) => $t['date'] > $bD)->sum('montant'), 2)),
+        ];
     }
 
     private function cash(Carbon $a, Carbon $b): float
@@ -385,7 +390,7 @@ class DashboardController extends Controller
     /** Due/paid aggregated over every month of [$a, $b]. */
     private function periodStats(Collection $students, Carbon $a, Carbon $b, string $curPer, bool $full = true): array
     {
-        $r = ['due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'cash' => 0.0, 'carry' => 0.0, 'waiting' => 0.0, 'late' => 0.0, 'own_now' => 0.0, 'own_before' => 0.0, 'own_after' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
+        $r = ['due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'cash' => 0.0, 'carry' => 0.0, 'waiting' => 0.0, 'late' => 0.0, 'late_net' => 0.0, 'own_now' => 0.0, 'own_before' => 0.0, 'own_after' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
             'active' => 0, 'suspended' => 0, 'new' => 0, 'left' => 0];
         $pers = [];
         for ($m = $a->copy()->startOfMonth(); $m->lte($b); $m->addMonthNoOverflow()) $pers[] = $m->format('Y-m');
@@ -400,17 +405,21 @@ class DashboardController extends Controller
             if ($billed) { $r['cash'] += $cashIn; $r['carry'] += $carry; }
             else { $r['cash'] += $late; $r['waiting'] += $cashIn - $late + $carry; } // late payment of an old invoice is not "waiting"
             $r['collected'] += $cashIn + $carry;
-            // What is paid on the period's own invoices: advance first (credit is applied when the invoice is made),
-            // then cash of the period, the rest was paid after the period.
+            // What is paid on the period's own invoices = before + in the period + after it (always adds up).
+            // Advance first (credit is applied when the invoice is made), then cash of the period not received on older
+            // invoices. $lateIn can be negative: a correction that takes back the excess of an old invoice.
             $own = (float) $s->payments->where('type', '!=', 'Acompte')->whereIn('periode', $pers)->sum(fn ($p) => (float) $p->paye);
+            [$lateIn, $cashAfter] = $this->lateAndAfter($s, $a, $b);
             $ownBefore = min($own, $carry);
-            $ownNow = min($own - $ownBefore, max(0, $cashIn - $late));
-            // Only cash dated after the period can be "paid after". Any other gap is cash recorded on an older invoice
-            // whose excess became credit and paid this period: it is not late money.
+            $ownNow = min($own - $ownBefore, max(0, $cashIn - $lateIn));
+            // The gap: cash dated after the period, or the excess of an older invoice reused as credit (not late money).
             $gap = max(0, round($own - $ownBefore - $ownNow, 2));
-            $ownAfter = min($gap, $this->cashAfter($s, $b));
-            $fromOld = min($gap - $ownAfter, $late);
-            $r['late'] += $late - $fromOld;
+            $ownAfter = min($gap, $cashAfter);
+            $fromOld = min($gap - $ownAfter, max(0, $lateIn));
+            $rest = $gap - $ownAfter - $fromOld;
+            if ($b->isPast()) $ownAfter += $rest; else $ownNow += $rest;
+            $r['late'] += max(0, $lateIn) - $fromOld;
+            $r['late_net'] += $lateIn - $fromOld;
             $r['own_before'] += $ownBefore;
             $r['own_now'] += $ownNow + $fromOld;
             $r['own_after'] += $ownAfter;
