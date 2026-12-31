@@ -133,6 +133,13 @@
       <div class="d">خلصو وباقي ما بدا القسم ديالهم: <b class="num">{{ $f($kpi['waiting']) }}</b></div>
       <div class="d" style="opacity:.75">النقد اللي دخل فهاد المدة (كامل): <b class="num">{{ $f($kpi['cash']) }}</b></div>
     </div>
+    <div class="kpi" id="kpi-own" style="--c:#0d9488"><div class="t">المحصل من واجب {{ $label }} <b class="num">{{ $kpi['rate'] }}%</b></div><div class="v"><span class="num">{{ $f($kpi['own_paid']) }}</span> <small>من {{ $f($kpi['due']) }} درهم</small></div>
+      <div class="bar"><span style="width:{{ min(100,$kpi['rate']) }}%"></span></div>
+      <div class="d">خلصوه فهاد المدة: <b class="num">{{ $f($kpi['own_now']) }}</b> (<span class="num">{{ $kpi['own_now_rate'] }}%</span>)</div>
+      <div class="d">كان مخلص من قبل (تسبيق): <b class="num">{{ $f($kpi['own_before']) }}</b></div>
+      @if($kpi['own_after'] >= 0.01)<div class="d">خلصوه من بعد هاد المدة: <b class="num">{{ $f($kpi['own_after']) }}</b></div>@endif
+      <div class="d" style="opacity:.75">ما محسوبش هنا: متأخر ديال شهور فايتة <b class="num">{{ $f($kpi['late']) }}</b> · تسبيق لشهور جاية <b class="num">{{ $f($kpi['ahead']) }}</b></div>
+    </div>
     <div class="kpi" style="--c:#dc2626"><div class="t">الباقي · نسبة التحصيل <b class="num">{{ $kpi['rate'] }}%</b></div><div class="v"><span class="num">{{ $f($kpi['rest']) }}</span> <small>درهم</small></div>
       <div class="bar"><span style="width:{{ min(100,$kpi['rate']) }}%"></span></div>
       <div class="d">{!! $delta($kpi['rest'], $kpiPrev['rest'], false) !!}</div>

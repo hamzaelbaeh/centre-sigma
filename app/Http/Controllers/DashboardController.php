@@ -142,6 +142,11 @@ class DashboardController extends Controller
             'rate' => $cur['due'] > 0 ? round($cur['paid'] / $cur['due'] * 100) : 0,
             'estimated' => $cur['estimated'], 'cash' => $this->cash($start, $end),
             'expected_due' => $expectedDue,
+            // The period's own due: how much of it is paid, and where that money comes from.
+            'own_paid' => $cur['paid'], 'own_now' => $cur['own_now'], 'own_before' => $cur['own_before'], 'own_after' => $cur['own_after'],
+            'own_now_rate' => $cur['due'] > 0 ? round($cur['own_now'] / $cur['due'] * 100) : 0,
+            // Money inside "collected" that belongs to other months.
+            'late' => $cur['late'], 'ahead' => max(0, round($cur['collected'] - $cur['late'] - $cur['own_now'] - $cur['own_before'], 2)),
             'active' => $cur['active'], 'suspended' => $cur['suspended'], 'new' => $cur['new'], 'left' => $cur['left'],
         ];
         $kpiPrev = [
@@ -374,7 +379,7 @@ class DashboardController extends Controller
     /** Due/paid aggregated over every month of [$a, $b]. */
     private function periodStats(Collection $students, Carbon $a, Carbon $b, string $curPer, bool $full = true): array
     {
-        $r = ['due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'cash' => 0.0, 'carry' => 0.0, 'waiting' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
+        $r = ['due' => 0.0, 'paid' => 0.0, 'collected' => 0.0, 'cash' => 0.0, 'carry' => 0.0, 'waiting' => 0.0, 'late' => 0.0, 'own_now' => 0.0, 'own_before' => 0.0, 'own_after' => 0.0, 'estimated' => 0.0, 'cycles' => [], 'bySubject' => [], 'subjStudents' => [],
             'active' => 0, 'suspended' => 0, 'new' => 0, 'left' => 0];
         $pers = [];
         for ($m = $a->copy()->startOfMonth(); $m->lte($b); $m->addMonthNoOverflow()) $pers[] = $m->format('Y-m');
@@ -389,6 +394,15 @@ class DashboardController extends Controller
             if ($billed) { $r['cash'] += $cashIn; $r['carry'] += $carry; }
             else { $r['cash'] += $late; $r['waiting'] += $cashIn - $late + $carry; } // late payment of an old invoice is not "waiting"
             $r['collected'] += $cashIn + $carry;
+            // What is paid on the period's own invoices: advance first (credit is applied when the invoice is made),
+            // then cash of the period, the rest was paid after the period.
+            $own = (float) $s->payments->where('type', '!=', 'Acompte')->whereIn('periode', $pers)->sum(fn ($p) => (float) $p->paye);
+            $ownBefore = min($own, $carry);
+            $ownNow = min($own - $ownBefore, max(0, $cashIn - $late));
+            $r['late'] += $late;
+            $r['own_before'] += $ownBefore;
+            $r['own_now'] += $ownNow;
+            $r['own_after'] += $own - $ownBefore - $ownNow;
             $r['cycles'][$cy]['collected'] += $cashIn + $carry;
             foreach ($pers as $per) {
                 $mEnd = Carbon::createFromFormat('Y-m-d', $per.'-01')->endOfMonth();

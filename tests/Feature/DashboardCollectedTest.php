@@ -60,6 +60,38 @@ class DashboardCollectedTest extends TestCase
         $this->assertEqualsWithDelta(300, $kpi['cash'], 0.01);      // all cash dated in December
         $this->assertEqualsWithDelta(350, $kpi['due'], 0.01);       // December invoices only, no Acompte
         $this->assertEqualsWithDelta(0, $kpi['rest'], 0.01);
+        // December's own due only: A by advance, C in cash; D's late November and B's waiting money stay out
+        $this->assertEqualsWithDelta(350, $kpi['own_paid'], 0.01);
+        $this->assertEqualsWithDelta(150, $kpi['own_before'], 0.01);
+        $this->assertEqualsWithDelta(200, $kpi['own_now'], 0.01);
+        $this->assertEqualsWithDelta(0, $kpi['own_after'], 0.01);
+        $this->assertEqualsWithDelta(100, $kpi['late'], 0.01);
+        $this->assertEqualsWithDelta(260, $kpi['ahead'], 0.01);
+    }
+
+    public function test_own_month_card_separates_late_and_later_payments(): void
+    {
+        Carbon::setTestNow('2026-12-20 10:00:00');
+        $u = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $s = Student::create(['nom' => 'E', 'prenom' => 'P', 'statut' => 'Actif', 'niveau_scolaire' => '1ère bac', 'date_inscription' => '2026-10-01']);
+        // November 200: 50 in November, 100 late in December. December 200: 80 in December.
+        $nov = $this->pay($s, 'Mensualité', '2026-11', 200, 150, 'Partiel');
+        $this->tx($nov, '2026-11-10', 50);
+        $this->tx($nov, '2026-12-05', 100);
+        $this->tx($this->pay($s, 'Mensualité', '2026-12', 200, 80, 'Partiel'), '2026-12-05', 80);
+
+        $dec = $this->actingAs($u)->get(route('dashboard'))->assertOk()->assertSee('المحصل من واجب')->viewData('kpi');
+        $this->assertEqualsWithDelta(180, $dec['paid'], 0.01);
+        $this->assertEqualsWithDelta(80, $dec['own_paid'], 0.01);
+        $this->assertEqualsWithDelta(80, $dec['own_now'], 0.01);
+        $this->assertEqualsWithDelta(100, $dec['late'], 0.01);
+        $this->assertEqualsWithDelta(0, $dec['ahead'], 0.01);
+        $this->assertEqualsWithDelta(40, $dec['rate'], 0.01);
+
+        $novK = $this->get(route('dashboard', ['p' => 'prev']))->assertOk()->viewData('kpi');
+        $this->assertEqualsWithDelta(150, $novK['own_paid'], 0.01);
+        $this->assertEqualsWithDelta(50, $novK['own_now'], 0.01);
+        $this->assertEqualsWithDelta(100, $novK['own_after'], 0.01);
     }
 
     public function test_waiting_money_moves_to_advance_in_the_month_the_class_starts(): void
