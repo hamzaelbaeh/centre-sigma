@@ -113,4 +113,22 @@ class DashboardCollectedTest extends TestCase
         $this->assertEqualsWithDelta(0, $jan['waiting'], 0.01);
         $this->assertEqualsWithDelta(0, $jan['paid_now'], 0.01);
     }
+
+    public function test_excess_of_an_old_invoice_used_by_this_month_is_not_late_money(): void
+    {
+        Carbon::setTestNow('2026-12-31 10:00:00');
+        $u = User::create(['username' => 'adm', 'name' => 'A', 'password' => 'secret-pass', 'role' => 'Administrateur', 'is_active' => true]);
+        $s = Student::create(['nom' => 'F', 'prenom' => 'P', 'statut' => 'Actif', 'niveau_scolaire' => '1ère bac', 'date_inscription' => '2026-11-01']);
+        // 150 paid in December on the November invoice, rebilled to 100: the other 50 became credit used by December
+        $this->tx($this->pay($s, 'Mensualité', '2026-11', 100, 100), '2026-12-05', 150);
+        $this->pay($s, 'Acompte', '2026-11', 50, 50, 'Soldé', ['credit_out' => 50]);
+        $this->pay($s, 'Mensualité', '2026-12', 100, 50, 'Partiel', ['credit_in' => 50]);
+
+        $dec = $this->actingAs($u)->get(route('dashboard'))->assertOk()->assertDontSee('خلصوه من بعد هاد المدة')->viewData('kpi');
+        $this->assertEqualsWithDelta(50, $dec['own_paid'], 0.01);
+        $this->assertEqualsWithDelta(50, $dec['own_now'], 0.01);
+        $this->assertEqualsWithDelta(0, $dec['own_after'], 0.01);
+        $this->assertEqualsWithDelta(100, $dec['late'], 0.01);
+        $this->assertEqualsWithDelta(0, $dec['ahead'], 0.01);
+    }
 }

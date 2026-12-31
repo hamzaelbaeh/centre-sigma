@@ -371,6 +371,12 @@ class DashboardController extends Controller
         return [round((float) $cashIn, 2), (float) $carry, round((float) $late, 2)];
     }
 
+    /** Cash of one student dated after $b. */
+    private function cashAfter(Student $s, Carbon $b): float
+    {
+        return isset($this->tx) ? (float) ($this->tx->get($s->id) ?? collect())->filter(fn ($t) => $t['date'] > $b->toDateString())->sum('montant') : 0.0;
+    }
+
     private function cash(Carbon $a, Carbon $b): float
     {
         return (float) PaymentTransaction::whereBetween('date', [$a->toDateString(), $b->toDateString()])->sum('montant');
@@ -399,10 +405,15 @@ class DashboardController extends Controller
             $own = (float) $s->payments->where('type', '!=', 'Acompte')->whereIn('periode', $pers)->sum(fn ($p) => (float) $p->paye);
             $ownBefore = min($own, $carry);
             $ownNow = min($own - $ownBefore, max(0, $cashIn - $late));
-            $r['late'] += $late;
+            // Only cash dated after the period can be "paid after". Any other gap is cash recorded on an older invoice
+            // whose excess became credit and paid this period: it is not late money.
+            $gap = max(0, round($own - $ownBefore - $ownNow, 2));
+            $ownAfter = min($gap, $this->cashAfter($s, $b));
+            $fromOld = min($gap - $ownAfter, $late);
+            $r['late'] += $late - $fromOld;
             $r['own_before'] += $ownBefore;
-            $r['own_now'] += $ownNow;
-            $r['own_after'] += $own - $ownBefore - $ownNow;
+            $r['own_now'] += $ownNow + $fromOld;
+            $r['own_after'] += $ownAfter;
             $r['cycles'][$cy]['collected'] += $cashIn + $carry;
             foreach ($pers as $per) {
                 $mEnd = Carbon::createFromFormat('Y-m-d', $per.'-01')->endOfMonth();
